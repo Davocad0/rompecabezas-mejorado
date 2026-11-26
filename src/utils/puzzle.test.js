@@ -1,4 +1,3 @@
-
 import { describe, it, expect } from 'vitest'
 import {
   crearTablero,
@@ -50,6 +49,31 @@ describe('Rompecabezas deslizante', () => {
     expect([...tablero].sort((a, b) => a - b))
       .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
 
+    expect(estaResuelto(tablero)).toBe(false)
+  })
+
+  it('Crea y mueve correctamente un tablero 4x4', () => {
+    const tablero = crearTablero(4)
+
+    expect(tablero).toHaveLength(16)
+    expect(estaResuelto(tablero)).toBe(true)
+
+    const resultado = mover(tablero, 14, 4)
+
+    expect(resultado).toEqual([
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 0, 15
+    ])
+  })
+
+  it('Genera un tablero 5x5 mezclado válido', () => {
+    const tablero = mezclar(5, 30)
+
+    expect(tablero).toHaveLength(25)
+    expect([...tablero].sort((a, b) => a - b))
+      .toEqual(Array.from({ length: 25 }, (_, indice) => indice))
     expect(estaResuelto(tablero)).toBe(false)
   })
 
