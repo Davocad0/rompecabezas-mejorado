@@ -1,408 +1,275 @@
-
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useGameStore } from '../stores/gameStore.js'
+import { useAuthStore } from '../stores/authStore.js'
+import { formatearTiempo } from '../utils/records.js'
 import SaldoMonedas from '../components/SaldoMonedas.vue'
 
 const router = useRouter()
 const store = useGameStore()
+const auth = useAuthStore()
+
+// Un invitado no puede jugar en competitivo (no hay cuenta para el ranking).
+if (auth.esInvitado) {
+  store.seleccionarModo('casual')
+}
 
 const mostrarInstrucciones = ref(false)
 
-const fichasVistaPrevia = computed(() => {
-  if (store.tamano === 4) {
-    return [
-      1, 2, 3, 4,
-      5, 6, 7, 8,
-      9, 10, 11, 12,
-      13, 0, 14, 15
-    ]
+const descripcionModo = computed(() => {
+  if (store.modo === 'competitivo') {
+    return 'Sin reinicios ni mezclas. Tu resultado entra al ranking y da más monedas.'
   }
 
-  return [
-    1, 2, 3,
-    4, 0, 6,
-    7, 5, 8
-  ]
+  return auth.esInvitado
+    ? 'Reinicia y mezcla cuando quieras. Para el ranking necesitas una cuenta.'
+    : 'Reinicia y mezcla cuando quieras. No suma al ranking.'
 })
 
-const nombreModo = computed(() => {
-  return store.modo === 'competitivo'
-    ? 'Competitivo'
-    : 'Casual'
-})
-
-const nombreDificultad = computed(() => {
-  return store.tamano === 4
-    ? 'Difícil'
-    : 'Fácil'
-})
+function recordDe(nivel) {
+  return store.records[nivel.filas] ?? null
+}
 
 function jugar() {
   router.push('/jugar')
 }
+
+// Enter empieza la partida; Escape cierra la guía.
+function alPulsarTecla(evento) {
+  if (evento.key === 'Escape' && mostrarInstrucciones.value) {
+    mostrarInstrucciones.value = false
+    return
+  }
+
+  const etiqueta = evento.target?.tagName
+
+  if (
+    evento.key === 'Enter' &&
+    !mostrarInstrucciones.value &&
+    !['BUTTON', 'A', 'INPUT', 'TEXTAREA', 'SELECT'].includes(etiqueta)
+  ) {
+    jugar()
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', alPulsarTecla))
+onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
 </script>
 
 <template>
-  <main class="home-page">
-    <div class="home-container">
-      <section class="home-hero">
-        <div class="home-introduction">
-          <div class="hero-label">
-            <span class="label-star">✦</span>
-            EL DESAFÍO COMIENZA AQUÍ
+  <main class="menu">
+    <div class="menu-grid">
+      <section class="menu-intro" aria-label="Presentación">
+        <div class="menu-logo" aria-hidden="true">
+          <div class="menu-fila">
+            <span
+              v-for="(letra, i) in 'SLIDE'"
+              :key="`a${i}`"
+              class="tipo"
+            >{{ letra }}</span>
           </div>
 
-          <h1 class="hero-title">
-            Piensa.<br>
-            Desliza.<br>
-            <span>Resuelve.</span>
-          </h1>
-
-          <p class="hero-description">
-            El clásico rompecabezas deslizante,
-            reinventado para desafiarte.
-            Ordena las fichas, supera tus récords
-            y desbloquea nuevas imágenes.
-          </p>
-
-          <div class="hero-features">
-            <span>
-              <span class="feature-icon">▦</span>
-              2 dificultades
-            </span>
-
-            <span>
-              <span class="feature-icon">✦</span>
-              2 modos de juego
-            </span>
-
-            <span>
-              <span class="feature-icon">◈</span>
-              Recompensas
-            </span>
+          <div class="menu-fila">
+            <span
+              v-for="(letra, i) in 'PUZZL'"
+              :key="`b${i}`"
+              class="tipo"
+            >{{ letra }}</span>
+            <span class="tipo-hueco"></span>
+            <span class="tipo menu-tipo-suelto">E</span>
           </div>
         </div>
 
-        <div class="preview-panel">
-          <div class="preview-top">
-            <div class="preview-labels">
-              <span class="preview-eyebrow">
-                VISTA PREVIA
-              </span>
+        <h1 class="menu-frase">
+          Ordena los tipos de madera con la menor cantidad de movimientos.
+        </h1>
 
-              <strong>
-                {{ store.tamano }}×{{ store.tamano }}
-                · {{ nombreDificultad }}
-              </strong>
-            </div>
+        <section class="menu-records" aria-labelledby="records-titulo">
+          <div class="menu-records-cabeza">
+            <h2 id="records-titulo" class="etiqueta">
+              Tus récords en este navegador
+            </h2>
 
-            <span class="ready-tag">
-              <span class="ready-dot"></span>
-              READY TO PLAY
-            </span>
-          </div>
-
-          <div class="preview-board-area">
-            <div
-              class="preview-board"
-              :class="{ 'hard-board': store.tamano === 4 }"
-              :style="{ '--board-size': store.tamano }"
-            >
-              <div
-                v-for="(numero, indice) in fichasVistaPrevia"
-                :key="`${store.tamano}-${indice}`"
-                class="preview-tile"
-                :class="{ 'empty-tile': numero === 0 }"
-              >
-                {{ numero === 0 ? '' : numero }}
-              </div>
-            </div>
-          </div>
-
-          <div class="preview-bottom">
-            <span>UN MOVIMIENTO PUEDE CAMBIARLO TODO</span>
-            <span class="preview-decoration">✦</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="configuration-panel">
-        <div class="configuration-header">
-          <div>
-            <span class="configuration-eyebrow">
-              CONFIGURA TU DESAFÍO
-            </span>
-
-            <h2>Prepara tu partida</h2>
-
-            <p>
-              Elige cómo quieres jugar y comienza
-              cuando estés listo.
-            </p>
-          </div>
-
-          <div class="wallet-container">
-            <span class="wallet-label">TU SALDO</span>
-            <SaldoMonedas />
-          </div>
-        </div>
-
-        <div class="configuration-grid">
-          <div class="configuration-group">
-            <div class="group-heading">
-              <span class="group-number">01</span>
-
-              <div>
-                <h3>Modo de juego</h3>
-                <p>¿Cómo quieres jugar?</p>
-              </div>
-            </div>
-
-            <div class="selection-options">
-              <button
-                type="button"
-                class="selection-card"
-                :class="{ selected: store.modo === 'casual' }"
-                :aria-pressed="store.modo === 'casual'"
-                @click="store.seleccionarModo('casual')"
-              >
-                <span class="selection-icon casual-icon">
-                  ◇
-                </span>
-
-                <span class="selection-content">
-                  <strong>Casual</strong>
-                  <small>
-                    Practica, reinicia y mezcla libremente.
-                  </small>
-                </span>
-
-                <span
-                  v-if="store.modo === 'casual'"
-                  class="selection-check"
-                >
-                  ✓
-                </span>
-              </button>
-
-              <button
-                type="button"
-                class="selection-card"
-                :class="{ selected: store.modo === 'competitivo' }"
-                :aria-pressed="store.modo === 'competitivo'"
-                @click="store.seleccionarModo('competitivo')"
-              >
-                <span class="selection-icon competitive-icon">
-                  ✦
-                </span>
-
-                <span class="selection-content">
-                  <strong>Competitivo</strong>
-                  <small>
-                    Sin reinicios, con ranking y más monedas.
-                  </small>
-                </span>
-
-                <span
-                  v-if="store.modo === 'competitivo'"
-                  class="selection-check"
-                >
-                  ✓
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div class="configuration-group">
-            <div class="group-heading">
-              <span class="group-number">02</span>
-
-              <div>
-                <h3>Dificultad</h3>
-                <p>Selecciona tu nivel.</p>
-              </div>
-            </div>
-
-            <div class="selection-options">
-              <button
-                type="button"
-                class="selection-card"
-                :class="{ selected: store.dificultad === 'facil' }"
-                :aria-pressed="store.dificultad === 'facil'"
-                @click="store.seleccionarDificultad('facil')"
-              >
-                <span class="selection-icon easy-icon">
-                  ▦
-                </span>
-
-                <span class="selection-content">
-                  <strong>Fácil</strong>
-                  <small>3×3 · 8 fichas numeradas</small>
-                </span>
-
-                <span
-                  v-if="store.dificultad === 'facil'"
-                  class="selection-check"
-                >
-                  ✓
-                </span>
-              </button>
-
-              <button
-                type="button"
-                class="selection-card"
-                :class="{ selected: store.dificultad === 'dificil' }"
-                :aria-pressed="store.dificultad === 'dificil'"
-                @click="store.seleccionarDificultad('dificil')"
-              >
-                <span class="selection-icon hard-icon">
-                  ▦
-                </span>
-
-                <span class="selection-content">
-                  <strong>Difícil</strong>
-                  <small>4×4 · 15 fichas numeradas</small>
-                </span>
-
-                <span
-                  v-if="store.dificultad === 'dificil'"
-                  class="selection-check"
-                >
-                  ✓
-                </span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="configuration-footer">
-          <div class="selected-summary">
-            <span class="summary-label">
-              TU PARTIDA
-            </span>
-
-            <div class="summary-values">
-              <span>{{ nombreModo }}</span>
-
-              <span class="summary-divider">/</span>
-
-              <span>
-                {{ nombreDificultad }}
-                {{ store.tamano }}×{{ store.tamano }}
-              </span>
-            </div>
-          </div>
-
-          <div class="footer-actions">
             <button
               type="button"
-              class="instructions-button"
+              class="enlace"
               @click="mostrarInstrucciones = true"
             >
-              <span>ⓘ</span>
               Cómo se juega
+            </button>
+          </div>
+
+          <table class="menu-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Tablero</th>
+                <th scope="col">Menos movimientos</th>
+                <th scope="col">Mejor tiempo</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <tr
+                v-for="nivel in store.dificultadesValidas"
+                :key="nivel.id"
+              >
+                <th scope="row">
+                  {{ nivel.filas }}×{{ nivel.columnas }}
+                  <span>{{ nivel.nombre }}</span>
+                </th>
+                <td>{{ recordDe(nivel)?.menosMovimientos ?? '—' }}</td>
+                <td>
+                  {{
+                    recordDe(nivel)
+                      ? formatearTiempo(recordDe(nivel).mejorTiempo)
+                      : '—'
+                  }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </section>
+
+      <section class="menu-nueva" aria-labelledby="nueva-titulo">
+        <div class="menu-nueva-cabeza">
+          <h2 id="nueva-titulo" class="etiqueta">Nueva partida</h2>
+          <SaldoMonedas v-if="auth.autenticado" />
+        </div>
+
+        <div class="menu-grupo">
+          <span id="tamano-titulo" class="menu-subtitulo">Tamaño</span>
+
+          <div
+            class="menu-tamanos"
+            role="group"
+            aria-labelledby="tamano-titulo"
+          >
+            <button
+              v-for="nivel in store.dificultadesValidas"
+              :key="nivel.id"
+              type="button"
+              class="menu-tamano"
+              :class="{ elegido: store.dificultad === nivel.id }"
+              :aria-pressed="store.dificultad === nivel.id"
+              @click="store.seleccionarDificultad(nivel.id)"
+            >
+              <span class="menu-tamano-numero">
+                {{ nivel.filas }}×{{ nivel.columnas }}
+              </span>
+              <span class="menu-tamano-nombre">{{ nivel.nombre }}</span>
+              <span class="menu-tamano-record">
+                {{
+                  recordDe(nivel)
+                    ? `Récord ${recordDe(nivel).menosMovimientos} mov`
+                    : 'Sin récord'
+                }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="menu-grupo">
+          <span id="modo-titulo" class="menu-subtitulo">Modo</span>
+
+          <div
+            class="menu-modos"
+            role="group"
+            aria-labelledby="modo-titulo"
+          >
+            <button
+              type="button"
+              :class="{ elegido: store.modo === 'casual' }"
+              :aria-pressed="store.modo === 'casual'"
+              @click="store.seleccionarModo('casual')"
+            >
+              Casual
             </button>
 
             <button
               type="button"
-              class="start-button"
-              @click="jugar"
+              :class="{ elegido: store.modo === 'competitivo' }"
+              :aria-pressed="store.modo === 'competitivo'"
+              :disabled="!store.esDificultadCompetitiva || auth.esInvitado"
+              :title="
+                auth.esInvitado
+                  ? 'Necesitas una cuenta para el ranking'
+                  : !store.esDificultadCompetitiva
+                    ? 'Este tamaño no tiene ranking'
+                    : ''
+              "
+              @click="store.seleccionarModo('competitivo')"
             >
-              JUGAR AHORA
-              <span class="start-arrow">↗</span>
+              Competitivo
             </button>
           </div>
-        </div>
-      </section>
 
-      <p class="home-footer">
-        SLIDE PUZZLE
-        <span>·</span>
-        PIENSA. DESLIZA. RESUELVE.
-      </p>
-    </div>
-
-    <div
-      v-if="mostrarInstrucciones"
-      class="tutorial-overlay"
-      @click.self="mostrarInstrucciones = false"
-    >
-      <section
-        class="tutorial-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="tutorial-title"
-      >
-        <div class="tutorial-header">
-          <span class="tutorial-label">
-            GUÍA RÁPIDA
-          </span>
-
-          <button
-            type="button"
-            class="close-tutorial"
-            aria-label="Cerrar instrucciones"
-            @click="mostrarInstrucciones = false"
-          >
-            ✕
-          </button>
-        </div>
-
-        <h2 id="tutorial-title">
-          ¿Cómo se juega?
-        </h2>
-
-        <p class="tutorial-description">
-          Tu objetivo es ordenar todas las fichas
-          numéricas y dejar el espacio vacío al final.
-        </p>
-
-        <div class="tutorial-steps">
-          <div class="tutorial-step">
-            <span>01</span>
-
-            <p>
-              Selecciona una ficha junto
-              al espacio vacío.
-            </p>
-          </div>
-
-          <div class="tutorial-step">
-            <span>02</span>
-
-            <p>
-              Muévela horizontal o verticalmente.
-            </p>
-          </div>
-
-          <div class="tutorial-step">
-            <span>03</span>
-
-            <p>
-              Ordena todos los números para ganar
-              y conseguir recompensas.
-            </p>
-          </div>
-        </div>
-
-        <div class="tutorial-info">
-          <span>✦</span>
-
-          <p>
-            Si tienes una imagen seleccionada, aparecerá
-            detrás de los números. La imagen completa
-            se revelará cuando resuelvas el tablero.
-          </p>
+          <p class="menu-modo-texto">{{ descripcionModo }}</p>
         </div>
 
         <button
           type="button"
-          class="start-button tutorial-accept"
+          class="menu-empezar"
+          @click="jugar"
+        >
+          Empezar partida
+          <kbd>Enter</kbd>
+        </button>
+      </section>
+    </div>
+
+    <div
+      v-if="mostrarInstrucciones"
+      class="guia-fondo"
+      @click.self="mostrarInstrucciones = false"
+    >
+      <section
+        class="guia"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guia-titulo"
+      >
+        <div class="guia-cabeza">
+          <h2 id="guia-titulo">Cómo se juega</h2>
+
+          <button
+            type="button"
+            class="guia-cerrar"
+            aria-label="Cerrar la guía"
+            @click="mostrarInstrucciones = false"
+          >
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </div>
+
+        <p class="guia-texto">
+          Ordena las fichas del 1 en adelante y deja el espacio vacío
+          al final. Si elegiste una imagen en la tienda, cada ficha
+          lleva su trozo de la imagen.
+        </p>
+
+        <ol class="guia-pasos">
+          <li>
+            <span class="tipo" aria-hidden="true">1</span>
+            <p><b>Toca una ficha</b> junto al espacio vacío. Si está en su misma fila o columna, se deslizan todas las del medio.</p>
+          </li>
+          <li>
+            <span class="tipo" aria-hidden="true">2</span>
+            <p><b>Desliza el dedo</b> sobre el tablero o usa las <kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd>.</p>
+          </li>
+          <li>
+            <span class="tipo" aria-hidden="true">3</span>
+            <p><b>Mantén <kbd>V</kbd></b> o el botón «Ver la meta» para ver cómo debe quedar.</p>
+          </li>
+        </ol>
+
+        <button
+          type="button"
+          class="btn btn-primary btn-block"
           @click="mostrarInstrucciones = false"
         >
-          ¡ENTENDIDO!
+          Entendido
         </button>
       </section>
     </div>
@@ -410,860 +277,410 @@ function jugar() {
 </template>
 
 <style scoped>
-.home-page {
-  min-height: calc(100vh - 80px);
-  padding: 34px 24px 28px;
-  color: #f5f7ff;
-}
-
-.home-container {
-  max-width: 1190px;
+.menu {
+  max-width: 1280px;
   margin: 0 auto;
+  padding: 48px 64px 56px;
 }
 
-.home-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: 38px;
-  align-items: center;
-  margin-bottom: 27px;
-}
-
-.home-introduction {
-  min-width: 0;
-  padding: 6px 0 10px;
-}
-
-.hero-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 15px;
-  color: #c5baff;
-  background: rgba(131, 106, 238, 0.11);
-  border: 1px solid rgba(162, 142, 255, 0.32);
-  border-radius: 30px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1.25px;
-}
-
-.label-star {
-  color: #66e3ed;
-  font-size: 14px;
-}
-
-.hero-title {
-  margin: 20px 0;
-  font-size: clamp(53px, 6vw, 78px);
-  font-weight: 800;
-  letter-spacing: -4px;
-  line-height: 1.04;
-}
-
-.hero-title span {
-  background: linear-gradient(
-    100deg,
-    #b4a1ff,
-    #60dfe8
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
-.hero-description {
-  color: #aab7d3;
-  max-width: 480px;
-  font-size: 14px;
-  line-height: 1.8;
-  margin-bottom: 19px;
-}
-
-.hero-features {
+.menu-grid {
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch;
+  gap: 48px 80px;
+}
+
+/* Columna izquierda: logo, frase y récords (lectura en Z: 1, 2 y 6) */
+
+.menu-intro {
+  flex: 999 1 540px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.menu-logo {
+  --tipo: 84px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.hero-features > span {
+.menu-fila {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 11px;
-  color: #b7c3dd;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 9px;
-  font-size: 11px;
+  gap: 10px;
+}
+
+.menu-tipo-suelto {
+  transform: translate(12px, -4px) rotate(3deg);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, .5),
+    inset 0 -4px 0 rgba(110, 66, 30, .35),
+    0 6px 0 #6e421e,
+    0 16px 22px rgba(20, 10, 4, .3);
+}
+
+.menu-frase {
+  max-width: 560px;
+  margin: 0;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.2px;
+  color: var(--tinta);
+}
+
+.etiqueta {
+  margin: 0;
+  font-family: var(--fuente-texto);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+
+.menu-records {
+  margin-top: auto;
+  padding-top: 22px;
+  border-top: 1px solid var(--linea);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.menu-records-cabeza {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.enlace {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.menu-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-tabla th,
+.menu-tabla td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--linea);
+  text-align: left;
+  color: var(--tinta);
+}
+
+.menu-tabla thead th {
+  padding-top: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--tinta-3);
+}
+
+.menu-tabla tbody th {
   font-weight: 600;
 }
 
-.feature-icon {
-  color: #70e2eb;
-  font-size: 15px;
-}
-
-.preview-panel {
-  min-width: 0;
-  padding: 20px 23px 17px;
-  background:
-    radial-gradient(
-      circle at 65% 45%,
-      rgba(120, 89, 234, 0.24),
-      transparent 62%
-    ),
-    linear-gradient(
-      145deg,
-      #192545,
-      #10182e
-    );
-  border: 1px solid rgba(149, 133, 255, 0.27);
-  border-radius: 27px;
-  box-shadow: 0 20px 65px rgba(0, 0, 0, 0.24);
-}
-
-.preview-top,
-.preview-bottom {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-
-.preview-labels {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.preview-eyebrow {
-  color: #9baacd;
-  font-size: 9px;
-  letter-spacing: 1.4px;
-  font-weight: 800;
-}
-
-.preview-labels strong {
-  font-size: 14px;
-  color: #f7f8ff;
-}
-
-.ready-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 11px;
-  border: 1px solid rgba(82, 226, 160, 0.3);
-  border-radius: 30px;
-  background: rgba(52, 211, 153, 0.08);
-  color: #79ecc2;
-  font-size: 9px;
-  font-weight: 800;
-  white-space: nowrap;
-  letter-spacing: 0.8px;
-}
-
-.ready-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #69e9b6;
-}
-
-.preview-board-area {
-  display: grid;
-  place-items: center;
-  margin: 18px 0;
-  min-height: 278px;
-}
-
-.preview-board {
-  width: min(100%, 290px);
-  aspect-ratio: 1;
-  padding: 11px;
-  background: linear-gradient(
-    145deg,
-    #263359,
-    #111a32
-  );
-  border: 1px solid rgba(166, 151, 255, 0.49);
-  border-radius: 20px;
-  display: grid;
-  grid-template-columns: repeat(
-    var(--board-size),
-    minmax(0, 1fr)
-  );
-  gap: 8px;
-  transform: rotate(-3deg);
-  box-shadow: 10px 17px 32px rgba(2, 7, 20, 0.47);
-  transition: transform 0.25s ease;
-}
-
-.preview-board:hover {
-  transform: rotate(0deg);
-}
-
-.preview-tile {
-  min-width: 0;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: linear-gradient(
-    145deg,
-    #4b5d94,
-    #2a3d70
-  );
-  border: 1px solid rgba(178, 190, 255, 0.36);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.12),
-    0 4px 0 rgba(11, 18, 41, 0.75);
-  color: #f4f6ff;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(25px, 3.7vw, 37px);
-  font-weight: 700;
-}
-
-.preview-tile.empty-tile {
-  background: rgba(6, 13, 31, 0.5);
-  border: 1px dashed rgba(117, 134, 182, 0.5);
-  box-shadow: none;
-}
-
-.hard-board {
-  gap: 6px;
-  padding: 9px;
-}
-
-.hard-board .preview-tile {
-  font-size: clamp(17px, 2.7vw, 25px);
-  border-radius: 8px;
-}
-
-.preview-bottom {
-  padding-top: 4px;
-  color: #9baacd;
-  font-size: 9px;
-  letter-spacing: 1.05px;
-  font-weight: 700;
-}
-
-.preview-decoration {
-  color: #83e1eb;
-  font-size: 16px;
-}
-
-.configuration-panel {
-  padding: 24px 28px 22px;
-  background: linear-gradient(
-    145deg,
-    rgba(26, 37, 68, 0.92),
-    rgba(14, 23, 43, 0.94)
-  );
-  border: 1px solid rgba(162, 178, 238, 0.15);
-  border-radius: 24px;
-  box-shadow: 0 18px 50px rgba(3, 7, 20, 0.16);
-}
-
-.configuration-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  padding-bottom: 19px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.configuration-eyebrow {
-  color: #aea0ff;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 1.6px;
-}
-
-.configuration-header h2 {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.7px;
-  margin: 7px 0 4px;
-}
-
-.configuration-header p {
-  margin: 0;
-  color: #96a5c3;
-  font-size: 12px;
-}
-
-.wallet-container {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-}
-
-.wallet-label {
-  font-size: 9px;
-  letter-spacing: 1.3px;
-  color: #a3b1cd;
-  font-weight: 800;
-}
-
-.configuration-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 27px;
-  padding: 22px 0;
-}
-
-.configuration-group {
-  min-width: 0;
-}
-
-.configuration-group + .configuration-group {
-  padding-left: 27px;
-  border-left: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.group-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 15px;
-}
-
-.group-number {
-  width: 33px;
-  height: 33px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  color: #a99aff;
-  background: rgba(139, 113, 239, 0.12);
-  border: 1px solid rgba(161, 145, 251, 0.23);
-  border-radius: 10px;
-  font-family: 'Space Grotesk', sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.group-heading h3 {
-  margin: 0 0 3px;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.group-heading p {
-  margin: 0;
-  color: #90a0bf;
-  font-size: 11px;
-}
-
-.selection-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.selection-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  min-height: 93px;
-  padding: 13px;
-  text-align: left;
-  background: rgba(11, 20, 39, 0.69);
-  border: 1px solid rgba(143, 162, 221, 0.16);
-  border-radius: 14px;
-  color: #f5f7ff;
-  cursor: pointer;
-  transition:
-    background 0.2s,
-    border-color 0.2s,
-    transform 0.2s;
-}
-
-.selection-card:hover {
-  border-color: rgba(156, 139, 255, 0.66);
-  transform: translateY(-2px);
-}
-
-.selection-card.selected {
-  background: linear-gradient(
-    135deg,
-    rgba(111, 80, 205, 0.27),
-    rgba(31, 40, 78, 0.7)
-  );
-  border-color: #a390ff;
-  box-shadow: inset 0 0 0 1px rgba(163, 144, 255, 0.18);
-}
-
-.selection-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 35px;
-  height: 35px;
-  border-radius: 10px;
-  background: rgba(111, 216, 237, 0.1);
-  font-size: 20px;
-  color: #6de5ef;
-}
-
-.competitive-icon {
-  color: #ffd183;
-  background: rgba(255, 198, 107, 0.1);
-}
-
-.hard-icon {
-  color: #bea8ff;
-  background: rgba(146, 113, 238, 0.14);
-}
-
-.selection-content {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-}
-
-.selection-content strong {
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.selection-content small {
-  color: #9baac6;
-  font-size: 10px;
-  line-height: 1.45;
-}
-
-.selection-check {
-  position: absolute;
-  top: 9px;
-  right: 10px;
-  color: #83edbb;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.configuration-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.selected-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.summary-label {
-  color: #91a1be;
-  font-size: 9px;
-  letter-spacing: 1.25px;
-  font-weight: 800;
-}
-
-.summary-values {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: #e9ecff;
-  font-weight: 800;
-}
-
-.summary-divider {
-  color: #6c79a1;
-}
-
-.footer-actions {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.instructions-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 11px 13px;
-  border: none;
-  background: transparent;
-  color: #b3c0d9;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.instructions-button:hover {
-  color: #72e3ed;
-}
-
-.instructions-button span {
-  font-size: 16px;
-}
-
-.start-button {
-  min-width: 215px;
-  min-height: 49px;
-  padding: 12px 20px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 19px;
-  border: none;
-  border-radius: 12px;
-  background: linear-gradient(
-    105deg,
-    #7959ed,
-    #9d77f8
-  );
-  color: #fff;
-  box-shadow: 0 8px 26px rgba(111, 80, 224, 0.34);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.45px;
-  cursor: pointer;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-}
-
-.start-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(117, 85, 227, 0.5);
-}
-
-.start-arrow {
-  font-size: 20px;
+.menu-tabla tbody th span {
+  margin-left: 6px;
   font-weight: 400;
+  color: var(--tinta-3);
 }
 
-.home-footer {
-  margin: 18px 0 0;
-  text-align: center;
-  color: #61718f;
-  font-size: 9px;
-  letter-spacing: 1px;
+/* Columna derecha: decisiones y la acción (lectura en Z: 3, 4 y 5) */
+
+.menu-nueva {
+  flex: 1 1 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-left: 40px;
+  border-left: 1px solid var(--linea);
+}
+
+.menu-nueva-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.menu-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-subtitulo {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.menu-tamanos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.menu-tamano {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tinta);
+  text-align: left;
+}
+
+.menu-tamano:hover {
+  border-color: var(--tinta-3);
+}
+
+.menu-tamano.elegido {
+  border: 2px solid var(--tinta);
+  padding: 13px 13px 11px;
+  background: var(--papel-claro);
+}
+
+.menu-tamano-numero {
+  font-family: var(--fuente-tipo);
+  font-size: 26px;
+  line-height: 1.15;
+}
+
+.menu-tamano-nombre {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.menu-tamano-record {
+  font-size: 13px;
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-modos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 2px solid var(--tinta);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.menu-modos button {
+  min-height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-weight: 600;
+}
+
+.menu-modos button.elegido {
+  background: var(--tinta);
+  color: var(--papel);
+}
+
+.menu-modos button:disabled {
+  color: var(--tinta-3);
+  opacity: 1;
+}
+
+.menu-modo-texto {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--tinta-2);
+}
+
+.menu-empezar {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bermellon);
+  box-shadow: 0 3px 0 var(--bermellon-oscuro);
+  color: #fff;
+  font-size: 18px;
   font-weight: 700;
+  transition: transform .15s, background .15s;
 }
 
-.home-footer span {
-  padding: 0 9px;
+.menu-empezar:hover {
+  background: #b23a27;
+  transform: translateY(-1px);
 }
 
-.tutorial-overlay {
+.menu-empezar:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bermellon-oscuro);
+}
+
+.menu-empezar kbd {
+  border: 0;
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
+}
+
+/* Guía «Cómo se juega» */
+
+.guia-fondo {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 50;
   display: grid;
   place-items: center;
-  padding: 18px;
-  background: rgba(3, 7, 20, 0.86);
-  backdrop-filter: blur(10px);
+  padding: 20px;
+  background: rgba(34, 26, 20, .55);
 }
 
-.tutorial-modal {
-  width: min(100%, 460px);
-  padding: 27px;
-  background: linear-gradient(
-    145deg,
-    #1c294a,
-    #111a30
-  );
-  border: 1px solid rgba(156, 139, 255, 0.49);
-  border-radius: 22px;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.5);
+.guia {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding: 32px;
+  border-radius: 12px;
+  background: var(--papel);
+  box-shadow: 0 24px 60px rgba(34, 26, 20, .35);
+  color: var(--tinta);
 }
 
-.tutorial-header {
+.guia-cabeza {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
 }
 
-.tutorial-label {
-  color: #aea0ff;
-  font-size: 10px;
-  letter-spacing: 1.4px;
-  font-weight: 800;
-}
-
-.close-tutorial {
-  width: 32px;
-  height: 32px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.04);
-  color: #d7def1;
-  cursor: pointer;
-}
-
-.tutorial-modal h2 {
-  font-size: 27px;
-  margin: 14px 0 12px;
-}
-
-.tutorial-description {
-  font-size: 13px;
-  line-height: 1.7;
-  color: #adbbd6;
-}
-
-.tutorial-steps {
-  margin: 20px 0;
-}
-
-.tutorial-step {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 13px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.tutorial-step span {
-  color: #73e5ef;
-  font-size: 13px;
-  font-weight: 800;
-}
-
-.tutorial-step p {
-  color: #d0d9ee;
-  font-size: 12px;
+.guia-cabeza h2 {
   margin: 0;
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+  font-size: 30px;
 }
 
-.tutorial-info {
+.guia-cerrar {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--tinta);
+}
+
+.guia-texto {
+  margin: 14px 0 20px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--tinta-2);
+}
+
+.guia-pasos {
+  --tipo: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 0 26px;
+  padding: 0;
+  list-style: none;
+}
+
+.guia-pasos li {
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  padding: 13px;
-  border: 1px solid rgba(156, 139, 255, 0.25);
-  background: rgba(120, 91, 226, 0.1);
-  border-radius: 12px;
+  gap: 14px;
 }
 
-.tutorial-info span {
-  color: #b4a1ff;
-  font-size: 18px;
-}
-
-.tutorial-info p {
+.guia-pasos p {
   margin: 0;
-  font-size: 11px;
-  color: #b9c7e0;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
-.tutorial-accept {
-  margin-top: 20px;
-  width: 100%;
-}
-
-@media (max-width: 1050px) {
-  .home-hero {
-    gap: 25px;
+@media (max-width: 760px) {
+  .menu {
+    padding: 28px 20px 40px;
   }
 
-  .configuration-grid {
-    gap: 18px;
-  }
-
-  .configuration-group + .configuration-group {
-    padding-left: 18px;
-  }
-
-  .selection-card {
-    gap: 9px;
-    padding: 11px;
-  }
-
-  .selection-icon {
-    width: 30px;
-    height: 30px;
-  }
-}
-
-@media (max-width: 850px) {
-  .home-page {
-    padding: 25px 20px;
-  }
-
-  .home-hero {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-
-  .home-introduction {
-    text-align: center;
-  }
-
-  .hero-title {
-    font-size: clamp(50px, 9vw, 75px);
-  }
-
-  .hero-description {
-    max-width: 550px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .hero-features {
-    justify-content: center;
-  }
-
-  .preview-panel {
-    width: min(100%, 530px);
-    margin: 0 auto;
-  }
-
-  .configuration-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .configuration-group + .configuration-group {
-    border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
-    padding: 20px 0 0;
-  }
-}
-
-@media (max-width: 550px) {
-  .home-page {
-    padding: 19px 13px 30px;
-  }
-
-  .hero-label {
-    font-size: 9px;
-    letter-spacing: 0.8px;
-  }
-
-  .hero-title {
-    font-size: clamp(47px, 12vw, 62px);
-    letter-spacing: -3px;
-    margin: 17px 0;
-  }
-
-  .hero-description {
-    font-size: 12px;
-    line-height: 1.75;
-  }
-
-  .hero-features {
-    gap: 7px;
-  }
-
-  .hero-features > span {
-    font-size: 10px;
-    padding: 7px 9px;
-  }
-
-  .preview-panel {
-    padding: 15px;
-    border-radius: 20px;
-  }
-
-  .preview-board-area {
-    min-height: 245px;
-    margin: 12px 0;
-  }
-
-  .preview-board {
-    max-width: 245px;
-  }
-
-  .preview-tile {
-    font-size: 28px;
-  }
-
-  .hard-board .preview-tile {
-    font-size: 19px;
-  }
-
-  .configuration-panel {
-    padding: 18px 15px;
-    border-radius: 19px;
-  }
-
-  .configuration-header {
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .configuration-header h2 {
-    font-size: 20px;
-  }
-
-  .configuration-header p {
-    font-size: 11px;
-  }
-
-  .wallet-container {
-    flex-shrink: 0;
-  }
-
-  .selection-options {
-    gap: 8px;
-  }
-
-  .selection-card {
-    min-height: 110px;
+  .menu-grid {
     flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    padding: 12px;
-    gap: 7px;
+    gap: 28px;
   }
 
-  .selection-content strong {
-    font-size: 12px;
+  /* En el celular: logo y frase, después la partida, al final los récords */
+  .menu-intro {
+    display: contents;
   }
 
-  .selection-content small {
-    font-size: 10px;
+  .menu-logo {
+    /* 7 tipos tienen que caber en el ancho del celular */
+    --tipo: min(42px, calc((100vw - 40px - 36px - 8px) / 7));
+    gap: 6px;
+    order: 1;
   }
 
-  .configuration-footer {
-    flex-direction: column;
-    align-items: stretch;
+  .menu-fila {
+    gap: 6px;
   }
 
-  .selected-summary {
-    align-items: center;
+  .menu-tipo-suelto {
+    transform: translate(4px, -3px) rotate(3deg);
   }
 
-  .footer-actions {
-    flex-direction: column-reverse;
-    gap: 5px;
+  .menu-frase {
+    order: 2;
+    font-size: 24px;
   }
 
-  .start-button {
-    width: 100%;
+  .menu-nueva {
+    order: 3;
+    padding-left: 0;
+    padding-top: 28px;
+    border-left: 0;
+    border-top: 1px solid var(--linea);
   }
 
-  .instructions-button {
-    justify-content: center;
+  .menu-records {
+    order: 4;
   }
+}
 
-  .home-footer {
-    line-height: 1.7;
+/* Sin teclado (pantallas táctiles) no tiene sentido mostrar «Enter» */
+@media (hover: none) {
+  .menu-empezar kbd {
+    display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .preview-board,
-  .selection-card,
-  .start-button {
+  .menu-empezar,
+  .menu-empezar:hover {
     transition: none;
+    transform: none;
   }
 }
 </style>

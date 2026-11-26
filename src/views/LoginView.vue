@@ -92,6 +92,11 @@ async function enviarFormulario() {
   }
 }
 
+async function jugarComoInvitado() {
+  auth.entrarComoInvitado()
+  await router.replace('/')
+}
+
 async function salir() {
   if (cargando.value) return
 
@@ -113,11 +118,7 @@ async function salir() {
   <main class="auth-layout">
     <section class="auth-presentation">
       <div class="shell-brand">
-        <span class="brand-symbol"><span>▦</span></span>
-        <span class="brand-word">
-          SLIDE<span>PUZZLE</span>
-          <small>PLAY YOUR WAY</small>
-        </span>
+        <span class="brand-word">Slide Puzzle</span>
       </div>
 
       <div class="auth-hero">
@@ -363,6 +364,30 @@ async function salir() {
               }}
             </button>
           </p>
+
+          <div class="guest-box">
+            <p
+              v-if="!auth.cuentasDisponibles"
+              class="notice notice-error"
+              role="status"
+            >
+              Esta copia del juego no tiene Supabase configurado,
+              así que las cuentas no funcionan. Puedes jugar como invitado.
+            </p>
+
+            <button
+              type="button"
+              class="btn btn-outline btn-block"
+              @click="jugarComoInvitado"
+            >
+              ▶ JUGAR COMO INVITADO
+            </button>
+
+            <small>
+              Sin cuenta: modo casual, con tus récords guardados
+              en este navegador. Sin monedas ni ranking.
+            </small>
+          </div>
         </template>
 
         <p

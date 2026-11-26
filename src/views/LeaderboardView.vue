@@ -3,14 +3,17 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/authStore.js'
+import { useGameStore } from '../stores/gameStore.js'
 import { obtenerRanking } from '../services/rankingService.js'
 import { obtenerAparienciasPublicas } from '../services/cosmeticosService.js'
 import AvatarJugador from '../components/AvatarJugador.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
+const game = useGameStore()
 
-const tamano = ref(3)
+// Las pestañas salen de las dificultades competitivas de puzzles.json.
+const tamano = ref(game.dificultadesCompetitivas[0]?.filas ?? 3)
 const jugadores = ref([])
 const apariencias = ref({})
 const cargando = ref(false)
@@ -101,7 +104,7 @@ async function cargarRanking() {
         if (actual !== solicitud) return
 
         apariencias.value = datosApariencia
-      } catch (err) {
+      } catch {
         if (actual !== solicitud) return
 
         apariencias.value = {}
@@ -166,19 +169,13 @@ watch(
             aria-label="Dificultad del ranking"
           >
             <button
-              :class="{ active: tamano === 3 }"
-              :aria-pressed="tamano === 3"
-              @click="tamano = 3"
+              v-for="nivel in game.dificultadesCompetitivas"
+              :key="nivel.id"
+              :class="{ active: tamano === nivel.filas }"
+              :aria-pressed="tamano === nivel.filas"
+              @click="tamano = nivel.filas"
             >
-              Fácil 3×3
-            </button>
-
-            <button
-              :class="{ active: tamano === 4 }"
-              :aria-pressed="tamano === 4"
-              @click="tamano = 4"
-            >
-              Difícil 4×4
+              {{ nivel.nombre }} {{ nivel.filas }}×{{ nivel.columnas }}
             </button>
           </div>
 
@@ -439,7 +436,7 @@ watch(
 .table-player-details strong {
   font-size: 12px;
   font-weight: 800;
-  color: #f5f7ff;
+  color: #261e18;
   overflow-wrap: anywhere;
 }
 
@@ -447,8 +444,8 @@ watch(
   width: fit-content;
   border-radius: 6px;
   padding: 3px 6px;
-  color: #80e8ed;
-  background: rgba(65, 214, 228, 0.12);
+  color: #694428;
+  background: rgba(157, 102, 60, 0.12);
   font-size: 9px;
   font-weight: 800;
 }

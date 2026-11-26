@@ -1,5 +1,9 @@
 
 import { supabase } from '../lib/supabaseClient.js'
+import {
+  esTamanoCompetitivo,
+  codigoDificultad
+} from '../utils/dificultades.js'
 
 export async function obtenerSaldoMonedas() {
   const { data: usuarioData, error: authError } =
@@ -27,7 +31,7 @@ export async function iniciarRonda(modo, tamano) {
     throw new Error('Modo de juego inválido.')
   }
 
-  if (tamano !== 3 && tamano !== 4) {
+  if (!esTamanoCompetitivo(tamano)) {
     throw new Error('Dificultad inválida.')
   }
 
@@ -35,7 +39,7 @@ export async function iniciarRonda(modo, tamano) {
     'iniciar_ronda',
     {
       p_modo: modo,
-      p_dificultad: `${tamano}x${tamano}`
+      p_dificultad: codigoDificultad(tamano)
     }
   )
 

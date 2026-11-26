@@ -844,13 +844,13 @@ onMounted(iniciar)
   background:
     radial-gradient(
       circle at 50% 43%,
-      rgba(117, 92, 235, 0.31),
+      rgba(148, 50, 35, 0.31),
       transparent 63%
     ),
     linear-gradient(
       145deg,
-      #182543,
-      #0b142a
+      #d4cfc5,
+      #e4dfd6
     );
 }
 
@@ -858,10 +858,10 @@ onMounted(iniciar)
   position: absolute;
   top: 12px;
   right: 12px;
-  border: 1px solid rgba(86, 221, 159, 0.5);
+  border: 1px solid rgba(69, 134, 78, 0.5);
   border-radius: 30px;
-  background: rgba(6, 55, 47, 0.75);
-  color: #8cf1bd;
+  background: rgba(225, 220, 210, 0.75);
+  color: #2c5531;
   font-size: 10px;
   font-weight: 800;
   padding: 8px 11px;

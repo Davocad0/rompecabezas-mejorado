@@ -418,10 +418,10 @@ onMounted(cargarPerfil)
 .equipped-items span {
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(162, 146, 255, 0.27);
+  border: 1px solid rgba(88, 30, 21, 0.27);
   border-radius: 30px;
-  background: rgba(126, 102, 229, 0.12);
-  color: #c6baff;
+  background: rgba(145, 49, 34, 0.12);
+  color: #531c13;
   padding: 7px 10px;
   font-size: 10px;
   font-weight: 800;
@@ -432,11 +432,11 @@ onMounted(cargarPerfil)
   align-items: center;
   gap: 7px;
   margin-top: 15px;
-  border: 1px solid rgba(116, 224, 238, 0.4);
+  border: 1px solid rgba(113, 73, 43, 0.4);
   border-radius: 11px;
-  background: rgba(67, 203, 212, 0.1);
+  background: rgba(167, 109, 64, 0.1);
   padding: 11px 14px;
-  color: #81e8ee;
+  color: #684327;
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
@@ -444,7 +444,7 @@ onMounted(cargarPerfil)
 }
 
 .customize-link:hover {
-  background: rgba(67, 203, 212, 0.19);
+  background: rgba(167, 109, 64, 0.19);
   transform: translateY(-2px);
 }
 

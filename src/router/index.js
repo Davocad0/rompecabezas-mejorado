@@ -4,11 +4,9 @@ import { useAuthStore } from '../stores/authStore.js'
 
 import LoginView from '../views/LoginView.vue'
 import MenuView from '../views/MenuView.vue'
-import GameView from '../views/GameView.vue'
-import LeaderboardView from '../views/LeaderboardView.vue'
-import ColeccionView from '../views/ColeccionView.vue'
-import PerfilView from '../views/PerfilView.vue'
 
+// Las demás pantallas se cargan solo cuando se abren.
+// Así Phaser (la parte más pesada) no se descarga hasta entrar a jugar.
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -21,30 +19,30 @@ const router = createRouter({
       path: '/',
       name: 'menu',
       component: MenuView,
-      meta: { requiereLogin: true }
+      meta: { requiereLogin: true, permiteInvitado: true }
     },
     {
       path: '/jugar',
       name: 'juego',
-      component: GameView,
-      meta: { requiereLogin: true }
+      component: () => import('../views/GameView.vue'),
+      meta: { requiereLogin: true, permiteInvitado: true }
     },
     {
       path: '/ranking',
       name: 'ranking',
-      component: LeaderboardView,
+      component: () => import('../views/LeaderboardView.vue'),
       meta: { requiereLogin: true }
     },
     {
       path: '/coleccion',
       name: 'coleccion',
-      component: ColeccionView,
+      component: () => import('../views/ColeccionView.vue'),
       meta: { requiereLogin: true }
     },
     {
       path: '/perfil',
       name: 'perfil',
-      component: PerfilView,
+      component: () => import('../views/PerfilView.vue'),
       meta: { requiereLogin: true }
     }
   ]
@@ -55,7 +53,9 @@ router.beforeEach(async (to) => {
 
   await auth.inicializar()
 
-  if (to.meta.requiereLogin && !auth.autenticado) {
+  const invitadoPermitido = to.meta.permiteInvitado && auth.esInvitado
+
+  if (to.meta.requiereLogin && !auth.autenticado && !invitadoPermitido) {
     return {
       name: 'login',
       query: { redirect: to.fullPath }

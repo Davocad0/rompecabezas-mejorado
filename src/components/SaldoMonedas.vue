@@ -49,10 +49,10 @@ onMounted(cargarSaldo)
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  background: #1e293b;
-  border: 1px solid #6366f166;
+  background: #d5d0c6;
+  border: 1px solid rgba(138, 46, 32, 0.4);
   border-radius: 13px;
-  color: #f8fafc;
+  color: #261e18;
   min-width: 105px;
 }
 
@@ -68,14 +68,14 @@ onMounted(cargarSaldo)
 }
 
 .wallet-info small {
-  color: #a5b4fc;
+  color: #4a301c;
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 1px;
 }
 
 .wallet-info strong {
-  color: #facc15;
+  color: #ce8e21;
   font-size: 20px;
   line-height: 1.1;
   font-weight: 800;

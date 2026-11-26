@@ -1,21 +1,17 @@
 
+import { nivelPorTamano } from './dificultades.js'
+
+// Los números de la fórmula viven en puzzles.json (campo "puntuacion"
+// de cada dificultad), no aquí.
 export function calcularPuntos(tamano, movimientos, segundos) {
-  const configuraciones = {
-    3: {
-      puntosBase: 5000,
-      factorMovimientos: 30,
-      factorTiempo: 300
-    },
-    4: {
-      puntosBase: 12000,
-      factorMovimientos: 80,
-      factorTiempo: 800
-    }
-  }
+  const config = nivelPorTamano(tamano)?.puntuacion
 
-  const config = configuraciones[tamano]
-
-  if (!config) {
+  if (
+    !config ||
+    !(config.puntosBase > 0) ||
+    !(config.factorMovimientos > 0) ||
+    !(config.factorTiempo > 0)
+  ) {
     throw new Error('Dificultad no válida')
   }
 

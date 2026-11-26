@@ -1,4 +1,3 @@
-
 {
   "nombreJuego": "Slide Puzzle",
   "movimientosMezcla": 30,
@@ -9,7 +8,14 @@
       "filas": 3,
       "columnas": 3,
       "cantidadFichas": 8,
-      "espaciosVacios": 1
+      "espaciosVacios": 1,
+      "movimientosMezcla": 30,
+      "competitiva": true,
+      "puntuacion": {
+        "puntosBase": 5000,
+        "factorMovimientos": 30,
+        "factorTiempo": 300
+      }
     },
     {
       "id": "dificil",
@@ -17,7 +23,29 @@
       "filas": 4,
       "columnas": 4,
       "cantidadFichas": 15,
-      "espaciosVacios": 1
+      "espaciosVacios": 1,
+      "movimientosMezcla": 80,
+      "competitiva": true,
+      "puntuacion": {
+        "puntosBase": 12000,
+        "factorMovimientos": 80,
+        "factorTiempo": 800
+      }
+    },
+    {
+      "id": "experto",
+      "nombre": "Experto",
+      "filas": 5,
+      "columnas": 5,
+      "cantidadFichas": 24,
+      "espaciosVacios": 1,
+      "movimientosMezcla": 150,
+      "competitiva": false,
+      "puntuacion": {
+        "puntosBase": 25000,
+        "factorMovimientos": 200,
+        "factorTiempo": 1800
+      }
     }
   ],
   "imagenesDisponibles": [

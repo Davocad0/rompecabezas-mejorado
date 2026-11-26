@@ -28,7 +28,7 @@ const marcoActual = ref(null)
 let solicitudApariencia = 0
 
 const mostrarBarra = computed(() =>
-  auth.autenticado && route.name !== 'login'
+  auth.puedeJugar && route.name !== 'login'
 )
 
 async function cargarApariencia() {
@@ -58,7 +58,7 @@ async function cargarApariencia() {
         item.tipo === 'marco' &&
         item.id === datos.marcoSeleccionadoId
     ) ?? null
-  } catch (error) {
+  } catch {
     if (solicitudActual === solicitudApariencia) {
       avatarActual.value = null
       marcoActual.value = null
@@ -111,14 +111,7 @@ async function cerrarSesion() {
           class="shell-brand"
           aria-label="Volver al inicio"
         >
-          <span class="brand-symbol">
-            <span>▦</span>
-          </span>
-
-          <span class="brand-word">
-            SLIDE<span>PUZZLE</span>
-            <small>PLAY YOUR WAY</small>
-          </span>
+          <span class="brand-word">Slide Puzzle</span>
         </RouterLink>
 
         <nav
@@ -129,33 +122,52 @@ async function cerrarSesion() {
             to="/"
             exact-active-class="nav-current"
           >
-            Inicio
+            Jugar
           </RouterLink>
 
-          <RouterLink
-            to="/ranking"
-            active-class="nav-current"
-          >
-            Ranking
-          </RouterLink>
+          <template v-if="auth.autenticado">
+            <RouterLink
+              to="/ranking"
+              active-class="nav-current"
+            >
+              Ranking
+            </RouterLink>
+
+            <RouterLink
+              to="/coleccion"
+              active-class="nav-current"
+            >
+              Tienda
+            </RouterLink>
+
+            <RouterLink
+              to="/perfil"
+              active-class="nav-current"
+            >
+              Mi perfil
+            </RouterLink>
+          </template>
 
           <RouterLink
-            to="/coleccion"
-            active-class="nav-current"
+            v-else
+            to="/login"
           >
-            Tienda
-          </RouterLink>
-
-          <RouterLink
-            to="/perfil"
-            active-class="nav-current"
-          >
-            Mi perfil
+            Crear cuenta
           </RouterLink>
         </nav>
 
         <div class="shell-user">
+          <span
+            v-if="auth.esInvitado"
+            class="guest-chip"
+            title="Juegas sin cuenta"
+          >
+            <span class="guest-chip-inicial" aria-hidden="true">I</span>
+            Invitado
+          </span>
+
           <RouterLink
+            v-else
             to="/perfil"
             class="user-chip"
             title="Ver mi perfil"
@@ -178,9 +190,11 @@ async function cerrarSesion() {
             :title="
               cerrando
                 ? 'Saliendo...'
-                : 'Cerrar sesión'
+                : auth.esInvitado
+                  ? 'Salir del modo invitado'
+                  : 'Cerrar sesión'
             "
-            aria-label="Cerrar sesión"
+            :aria-label="auth.esInvitado ? 'Salir del modo invitado' : 'Cerrar sesión'"
             @click="cerrarSesion"
           >
             <svg

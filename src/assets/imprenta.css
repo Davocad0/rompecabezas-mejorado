@@ -1,0 +1,530 @@
+/* ─────────────────────────────────────────────────────────────
+   Tema «Imprenta de madera»
+   Cada ficha es un tipo móvil de madera de una imprenta antigua.
+
+   Reglas del tema:
+   - Un solo color fuerte (bermellón) y solo para la acción principal.
+   - Líneas finas para agrupar; nada de tarjetas con sombra y brillo.
+   - Luz siempre desde arriba a la izquierda.
+   - Retícula de 12 columnas y espacios en múltiplos de 8.
+   Este archivo va después de main.css y pisa lo que haga falta.
+   ───────────────────────────────────────────────────────────── */
+
+:root {
+  --papel: #f2eadb;
+  --papel-claro: #fbf6ec;
+  --papel-hundido: #e4d8c3;
+  --tinta: #221a14;
+  --tinta-2: #4a3b2e;
+  --tinta-3: #6b5a4a;
+  --linea: #cdbfa6;
+  --bermellon: #c2412d;
+  --bermellon-oscuro: #7d2414;
+  --nogal: #4a2e1c;
+  --arce: #d9b183;
+  --ocre: #8a5f12;
+  --salvia: #3c6b45;
+
+  --fuente-tipo: 'Alfa Slab One', 'Rockwell', Georgia, serif;
+  --fuente-texto: 'Schibsted Grotesk', 'Segoe UI', Arial, sans-serif;
+
+  --madera:
+    repeating-linear-gradient(93deg, rgba(120, 72, 30, .12) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(87deg, rgba(255, 255, 255, .10) 0 1px, transparent 1px 14px),
+    linear-gradient(155deg, #e6c597, #cc9f69);
+  --relieve:
+    inset 0 2px 0 rgba(255, 255, 255, .5),
+    inset 0 -4px 0 rgba(110, 66, 30, .35),
+    0 3px 0 #6e421e,
+    0 8px 14px rgba(20, 10, 4, .22);
+
+  font-family: var(--fuente-texto);
+  color: var(--tinta);
+  background: var(--papel);
+
+  /* Las variables viejas del tema, apuntando a la paleta nueva */
+  --bg: var(--papel);
+  --panel: var(--papel-claro);
+  --panel-deep: var(--papel-hundido);
+  --line: var(--linea);
+  --text: var(--tinta);
+  --muted: var(--tinta-3);
+  --purple: var(--bermellon);
+  --cyan: var(--tinta);
+  --mint: var(--salvia);
+  --gold: var(--ocre);
+}
+
+body {
+  background: var(--papel);
+}
+
+::selection {
+  background: rgba(194, 65, 45, .25);
+  color: var(--tinta);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 3px;
+}
+
+.app-shell {
+  background: var(--papel);
+  overflow: visible;
+}
+
+.app-shell::before {
+  display: none;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 2px 7px;
+  border: 1px solid var(--linea);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: var(--papel-claro);
+  color: var(--tinta);
+  font: 600 12px/1.4 var(--fuente-texto);
+  text-align: center;
+}
+
+/* ── Tipo móvil de madera (se usa en logo, menú y login) ───────── */
+
+.tipo {
+  width: var(--tipo, 84px);
+  height: var(--tipo, 84px);
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 7px;
+  background-color: var(--arce);
+  background-image: var(--madera);
+  box-shadow: var(--relieve);
+  font-family: var(--fuente-tipo);
+  font-size: calc(var(--tipo, 84px) * .57);
+  line-height: 1;
+  color: var(--tinta);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.tipo-hueco {
+  width: var(--tipo, 84px);
+  height: var(--tipo, 84px);
+  flex: none;
+  border-radius: 7px;
+  background: var(--papel-hundido);
+  box-shadow: inset 0 3px 8px rgba(74, 46, 28, .25);
+}
+
+/* ── Encabezado ────────────────────────────────────────────────── */
+
+.shell-header {
+  position: relative;
+  z-index: 5;
+  background: var(--papel);
+  border-bottom: 1px solid var(--linea);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+.shell-inner {
+  max-width: 1280px;
+  min-height: 72px;
+  padding: 0 64px;
+  gap: 24px;
+}
+
+.shell-brand {
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.shell-brand .brand-word {
+  font-family: var(--fuente-tipo);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--tinta);
+}
+
+.shell-navigation {
+  gap: 32px;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.shell-navigation a {
+  padding: 12px 0;
+  border-radius: 0;
+  background: none;
+  color: var(--tinta-2);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.shell-navigation a:hover {
+  color: var(--tinta);
+  background: none;
+}
+
+.shell-navigation a.nav-current {
+  color: var(--tinta);
+  background: none;
+  box-shadow: inset 0 -2px 0 var(--tinta);
+}
+
+.user-chip {
+  background: none;
+  border: 0;
+  padding: 4px;
+  color: var(--tinta-2);
+}
+
+.user-name {
+  color: var(--tinta-2);
+  font-weight: 500;
+}
+
+.icon-action {
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--tinta-2);
+}
+
+.icon-action:hover:not(:disabled) {
+  border-color: var(--linea);
+  background: var(--papel-claro);
+  color: var(--tinta);
+}
+
+.guest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tinta-2);
+  font-size: 15px;
+}
+
+.guest-chip-inicial {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tinta);
+  color: var(--papel);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ── Botones ───────────────────────────────────────────────────── */
+
+.btn {
+  min-height: 48px;
+  border-radius: 8px;
+  font-family: var(--fuente-texto);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  box-shadow: none;
+  transition: transform .15s, background .15s, border-color .15s;
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  color: #fff;
+  background: var(--bermellon);
+  box-shadow: 0 3px 0 var(--bermellon-oscuro);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #b23a27;
+  box-shadow: 0 3px 0 var(--bermellon-oscuro);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--bermellon-oscuro);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 2px solid var(--tinta);
+  color: var(--tinta);
+}
+
+.btn-outline:hover:not(:disabled) {
+  background: var(--papel-claro);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--linea);
+  color: var(--tinta);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--papel-claro);
+  border-color: var(--tinta-3);
+}
+
+.btn-cyan {
+  background: var(--tinta);
+  color: var(--papel);
+  box-shadow: none;
+}
+
+/* ── Piezas comunes de las demás pantallas ─────────────────────── */
+
+.page {
+  max-width: 1280px;
+  padding-left: 64px;
+  padding-right: 64px;
+}
+
+.eyebrow,
+.section-heading,
+.small-muted {
+  color: var(--tinta-3);
+  letter-spacing: 2px;
+}
+
+.page-title {
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--tinta);
+}
+
+.gradient-text {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
+  color: var(--tinta);
+}
+
+.page-lead {
+  color: var(--tinta-2);
+}
+
+.panel,
+.glass {
+  background: var(--papel-claro);
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Sin halos de color: eran del tema oscuro y aquí parecen manchas */
+.ranking-banner::before,
+.ranking-banner::after {
+  display: none;
+}
+
+.profile-cover,
+.shop-number-preview {
+  background: var(--papel-claro);
+  border: 1px solid var(--linea);
+  border-radius: 12px;
+}
+
+.profile-avatar,
+.profile-wallet {
+  box-shadow: none;
+}
+
+.segmented button.active,
+.shop-tabs button.active {
+  background: var(--tinta);
+  color: var(--papel);
+  box-shadow: none;
+}
+
+.micro-chip {
+  background: transparent;
+  border: 1px solid var(--linea);
+  color: var(--tinta-2);
+}
+
+.notice-error,
+.action-error,
+.status-line.bad {
+  color: #9b2c1c;
+}
+
+.notice-success,
+.status-line.good {
+  color: var(--salvia);
+}
+
+/* ── Inicio de sesión ──────────────────────────────────────────── */
+
+.auth-presentation {
+  background: var(--nogal);
+  background-image:
+    repeating-linear-gradient(91deg, rgba(0, 0, 0, .10) 0 2px, transparent 2px 11px),
+    linear-gradient(180deg, #553521, #3f2617);
+  color: var(--papel);
+}
+
+.auth-presentation .shell-brand .brand-word {
+  font-family: var(--fuente-tipo);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--papel);
+}
+
+.auth-presentation h1,
+.auth-presentation .gradient-text {
+  color: var(--papel);
+}
+
+.auth-presentation .brand-symbol,
+.auth-presentation .brand-word small {
+  display: none;
+}
+
+.auth-presentation h1 {
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.auth-presentation p,
+.auth-presentation .eyebrow,
+.auth-footer {
+  color: #e3d3b8;
+}
+
+.auth-presentation .micro-chip {
+  border-color: rgba(242, 234, 219, .35);
+  color: #e3d3b8;
+}
+
+.auth-demo {
+  background: #2b190e;
+  border: 0;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, .6);
+}
+
+.auth-demo > div {
+  border: 0;
+  border-radius: 7px;
+  background-color: var(--arce);
+  background-image: var(--madera);
+  box-shadow: var(--relieve);
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+  color: var(--tinta);
+}
+
+.auth-demo > div.empty {
+  background: transparent;
+  box-shadow: none;
+}
+
+.auth-form-side {
+  background: var(--papel);
+}
+
+.auth-form-card {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.auth-form-card h2 {
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+}
+
+.auth-tabs {
+  background: transparent;
+  border: 2px solid var(--tinta);
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.auth-tabs button {
+  border-radius: 0;
+  color: var(--tinta);
+}
+
+.auth-tabs button.active {
+  background: var(--tinta);
+  color: var(--papel);
+  box-shadow: none;
+}
+
+.auth-input {
+  background: var(--papel-claro);
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  color: var(--tinta);
+}
+
+.auth-input:focus {
+  border-color: var(--tinta);
+  box-shadow: none;
+}
+
+.auth-label {
+  color: var(--tinta-2);
+}
+
+.password-toggle,
+.auth-bottom button,
+.auth-link-button {
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.guest-box {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--linea);
+  text-align: center;
+}
+
+.guest-box small {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tinta-3);
+}
+
+@media (max-width: 760px) {
+  .shell-inner,
+  .page {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn:hover:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}
