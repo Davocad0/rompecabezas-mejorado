@@ -76,6 +76,11 @@ export default class Ficha extends Phaser.GameObjects.Container {
     ).setStrokeStyle(2, 0xffffff, 0.4).setVisible(false)
 
     this.cuerpo.add(this.punto)
+
+    // Tapa para la «niebla» del modo batalla: madera lisa, sin número
+    this.tapa = scene.add.image(0, 0, CLAVE_MADERA).setDisplaySize(lado, lado).setVisible(false)
+    this.cuerpo.add(this.tapa)
+
     this.add([this.canto, this.cuerpo])
 
     this.setSize(lado, lado)
@@ -99,6 +104,23 @@ export default class Ficha extends Phaser.GameObjects.Container {
   // en las fichas de madera el número es la ficha.
   mostrarNumero(visible) {
     for (const parte of this.ayudaNumero ?? []) parte.setVisible(visible)
+  }
+
+  // Niebla: la ficha se ve como madera lisa, sin número ni imagen
+  cubrir(cubierta) {
+    this.tapa.setVisible(cubierta)
+  }
+
+  // Pequeño salto cuando su fila queda completa
+  festejar(retraso = 0) {
+    this.scene.tweens.add({
+      targets: this.cuerpo,
+      scale: 1.07,
+      duration: 110,
+      delay: retraso,
+      yoyo: true,
+      ease: 'Quad.Out'
+    })
   }
 
   marcarEnLugar(enLugar) {
@@ -135,7 +157,7 @@ export default class Ficha extends Phaser.GameObjects.Container {
     })
   }
 
-  deslizarA(x, y, alTerminar) {
+  deslizarA(x, y, alTerminar, duracion = 180) {
     // Si estaba sacudiéndose, se corta la sacudida y se desliza igual
     this.scene.tweens.killTweensOf(this)
     this.sacudiendo = false
@@ -144,8 +166,10 @@ export default class Ficha extends Phaser.GameObjects.Container {
       targets: this,
       x,
       y,
-      duration: 180,
-      ease: 'Cubic.Out',
+      duration: duracion,
+      // Un rebote mínimo al llegar, como una ficha de madera que golpea
+      ease: 'Back.Out',
+      easeParams: [1.1],
       onComplete: alTerminar
     })
   }

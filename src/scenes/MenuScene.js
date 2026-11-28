@@ -6,6 +6,7 @@ import {
   COLOR_FONDO,
   COLORES,
   FUENTE_TEXTO,
+  FUENTE_TIPO,
   medidasTablero,
   dibujarMarco,
   limpiarAlSalir
@@ -23,7 +24,8 @@ export default class MenuScene extends Phaser.Scene {
   create() {
     this.cameras.main.setBackgroundColor(COLOR_FONDO)
 
-    const { tamano, jugadorId } = this.registry.get('config')
+    const config = this.registry.get('config')
+    const { tamano, jugadorId } = config
     const conImagen = this.registry.get('conImagen')
     const medidas = medidasTablero(this, tamano)
     const cx = medidas.ancho / 2
@@ -45,6 +47,33 @@ export default class MenuScene extends Phaser.Scene {
       color: '#F2EADB',
       letterSpacing: 3
     }).setOrigin(0.5)
+
+    // En el duelo no hay botón: la carrera empieza con la cuenta
+    // regresiva que lleva Vue, y entonces llega el tablero por puzzle-start.
+    if (config.inicio === 'espera') {
+      this.add.text(cx, cy - 6, config.soloMirar ? 'Rival' : 'Prepárate', {
+        fontFamily: FUENTE_TIPO,
+        fontSize: '44px',
+        color: '#F2EADB'
+      }).setOrigin(0.5)
+
+      this.add.text(cx, cy + 44, 'La carrera empieza con la cuenta regresiva', {
+        fontFamily: FUENTE_TEXTO,
+        fontSize: '16px',
+        color: '#E3D3B8'
+      }).setOrigin(0.5)
+
+      limpiarAlSalir(this, gameEvents, [
+        [GAME_EVENTS.PUZZLE_START, this.recibirTablero]
+      ])
+
+      // Avisa a Vue que este tablero ya puede recibir la mezcla
+      gameEvents.emit(GAME_EVENTS.START_REQUESTED, {
+        jugadorId: this.jugadorId,
+        listoParaDuelo: true
+      })
+      return
+    }
 
     // Botón «Empezar»: la única acción en bermellón
     this.cantoBoton = this.add.rectangle(cx, cy + 3, 240, 64, 0x7d2414)

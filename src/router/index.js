@@ -1,6 +1,7 @@
 
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/authStore.js'
+import { useGameStore } from '../stores/gameStore.js'
 
 import LoginView from '../views/LoginView.vue'
 import MenuView from '../views/MenuView.vue'
@@ -25,6 +26,19 @@ const router = createRouter({
       path: '/jugar',
       name: 'juego',
       component: () => import('../views/GameView.vue'),
+      meta: { requiereLogin: true, permiteInvitado: true }
+    },
+    {
+      // Enlace directo al desafío del día: prepara la partida y abre el juego
+      path: '/desafio',
+      name: 'desafio',
+      meta: { requiereLogin: true, permiteInvitado: true },
+      redirect: () => (useGameStore().prepararDesafio() ? { name: 'juego' } : { name: 'menu' })
+    },
+    {
+      path: '/duelo',
+      name: 'duelo',
+      component: () => import('../views/DuelView.vue'),
       meta: { requiereLogin: true, permiteInvitado: true }
     },
     {

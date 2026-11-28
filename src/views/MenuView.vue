@@ -5,14 +5,23 @@ import { useGameStore } from '../stores/gameStore.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { formatearTiempo } from '../utils/records.js'
 import SaldoMonedas from '../components/SaldoMonedas.vue'
+import MiniaturaImagen from '../components/MiniaturaImagen.vue'
+import { laminas } from '../utils/laminas.js'
+import { prepararFoto } from '../utils/foto.js'
 
 const router = useRouter()
 const store = useGameStore()
 const auth = useAuthStore()
 
 // Un invitado no puede jugar en competitivo (no hay cuenta para el ranking).
-if (auth.esInvitado) {
+if (auth.esInvitado || store.modo === 'desafio') {
   store.seleccionarModo('casual')
+}
+
+const desafio = computed(() => store.desafioDeHoy)
+
+function jugarDesafio() {
+  if (store.prepararDesafio()) router.push('/jugar')
 }
 
 const mostrarInstrucciones = ref(false)
@@ -29,6 +38,58 @@ const descripcionModo = computed(() => {
 
 function recordDe(nivel) {
   return store.records[nivel.filas] ?? null
+}
+
+// ── Imagen del tablero ─────────────────────────────────────────
+
+const entradaFoto = ref(null)
+const avisoFoto = ref('')
+
+// Las opciones salen del JSON (láminas), más tu foto y, con cuenta,
+// la imagen que elegiste en la tienda.
+const opcionesImagen = computed(() => [
+  { id: 'numeros', tipo: 'numeros', nombre: 'Fichas numeradas' },
+  ...laminas().map((l) => ({ id: l.id, tipo: 'lamina', nombre: l.nombre, lamina: l })),
+  { id: 'foto', tipo: 'foto', nombre: store.foto ? 'Tu foto' : 'Subir tu foto' },
+  ...(auth.autenticado ? [{ id: 'tienda', tipo: 'tienda', nombre: 'La de la tienda' }] : [])
+])
+
+const imagenActual = computed(() => {
+  const elegida = store.imagenElegida
+
+  if (elegida === 'foto' && !store.foto) return 'numeros'
+  if (!opcionesImagen.value.some((o) => o.id === elegida)) return 'numeros'
+  return elegida
+})
+
+const nombreImagen = computed(() =>
+  opcionesImagen.value.find((o) => o.id === imagenActual.value)?.nombre ?? ''
+)
+
+function elegir(opcion) {
+  avisoFoto.value = ''
+
+  if (opcion.id === 'foto' && !store.foto) {
+    entradaFoto.value?.click()
+    return
+  }
+
+  store.elegirImagen(opcion.id)
+}
+
+async function alElegirFoto(evento) {
+  const archivo = evento.target.files?.[0]
+  evento.target.value = ''
+  if (!archivo) return
+
+  try {
+    const guardada = store.guardarFoto(await prepararFoto(archivo))
+    avisoFoto.value = guardada
+      ? ''
+      : 'La foto se usará ahora, pero no hay espacio para guardarla en este navegador.'
+  } catch (error) {
+    avisoFoto.value = error.message
+  }
 }
 
 function jugar() {
@@ -84,6 +145,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
         <h1 class="menu-frase">
           Ordena los tipos de madera con la menor cantidad de movimientos.
         </h1>
+
+        <section class="menu-desafio" aria-labelledby="desafio-titulo">
+          <div class="menu-desafio-info">
+            <h2 id="desafio-titulo" class="etiqueta">Desafío de hoy</h2>
+            <p>
+              <strong>{{ desafio.tamano }}×{{ desafio.tamano }}</strong>
+              · el mismo tablero para todos, un resultado por día
+            </p>
+            <p class="menu-desafio-dato">
+              {{
+                desafio.resultado
+                  ? `Hoy: ${formatearTiempo(desafio.resultado.segundos)} con ${desafio.resultado.movimientos} movimientos`
+                  : 'Todavía no lo jugaste'
+              }}<template v-if="desafio.racha > 0"> · racha de {{ desafio.racha }} {{ desafio.racha === 1 ? 'día' : 'días' }}</template>
+            </p>
+          </div>
+
+          <button type="button" class="btn btn-outline" @click="jugarDesafio">
+            {{ desafio.resultado ? 'Volver a jugarlo' : 'Jugar el desafío' }}
+          </button>
+        </section>
 
         <section class="menu-records" aria-labelledby="records-titulo">
           <div class="menu-records-cabeza">
@@ -208,6 +290,53 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
           <p class="menu-modo-texto">{{ descripcionModo }}</p>
         </div>
 
+        <div class="menu-grupo">
+          <span id="imagen-titulo" class="menu-subtitulo">
+            Imagen <span class="menu-imagen-nombre">· {{ nombreImagen }}</span>
+          </span>
+
+          <div
+            class="menu-imagenes"
+            role="group"
+            aria-labelledby="imagen-titulo"
+          >
+            <button
+              v-for="opcion in opcionesImagen"
+              :key="opcion.id"
+              type="button"
+              class="menu-imagen"
+              :class="{ elegido: imagenActual === opcion.id }"
+              :aria-pressed="imagenActual === opcion.id"
+              :aria-label="opcion.nombre"
+              :title="opcion.nombre"
+              @click="elegir(opcion)"
+            >
+              <MiniaturaImagen
+                :tipo="opcion.tipo"
+                :lamina="opcion.lamina"
+                :foto="opcion.tipo === 'foto' ? store.foto : null"
+              />
+            </button>
+          </div>
+
+          <input
+            ref="entradaFoto"
+            type="file"
+            accept="image/*"
+            class="sr-solo"
+            tabindex="-1"
+            aria-hidden="true"
+            @change="alElegirFoto"
+          >
+
+          <p v-if="store.foto && imagenActual === 'foto'" class="menu-modo-texto">
+            <button type="button" class="enlace enlace-chico" @click="entradaFoto?.click()">
+              Usar otra foto
+            </button>
+          </p>
+          <p v-if="avisoFoto" class="menu-modo-texto" role="status">{{ avisoFoto }}</p>
+        </div>
+
         <button
           type="button"
           class="menu-empezar"
@@ -216,6 +345,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
           Empezar partida
           <kbd>Enter</kbd>
         </button>
+
+        <RouterLink to="/duelo" class="enlace menu-duelo">
+          O juega un duelo 1 contra 1
+        </RouterLink>
       </section>
     </div>
 
@@ -245,8 +378,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
 
         <p class="guia-texto">
           Ordena las fichas del 1 en adelante y deja el espacio vacío
-          al final. Si elegiste una imagen en la tienda, cada ficha
-          lleva su trozo de la imagen.
+          al final. Si elegiste una imagen, cada ficha lleva su trozo
+          y un número chico en la esquina como ayuda.
         </p>
 
         <ol class="guia-pasos">
@@ -342,8 +475,41 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
   color: var(--tinta-3);
 }
 
-.menu-records {
+.menu-desafio {
   margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--linea);
+}
+
+.menu-desafio-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menu-desafio-info p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+
+.menu-desafio-info strong {
+  font-family: var(--fuente-tipo);
+  font-weight: 400;
+  font-size: 18px;
+  color: var(--tinta);
+}
+
+.menu-desafio-dato {
+  font-variant-numeric: tabular-nums;
+}
+
+.menu-records {
   padding-top: 22px;
   border-top: 1px solid var(--linea);
   display: flex;
@@ -511,6 +677,47 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
   color: var(--tinta-2);
 }
 
+.menu-imagen-nombre {
+  font-weight: 400;
+  color: var(--tinta-3);
+}
+
+.menu-imagenes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.menu-imagen {
+  padding: 3px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: transparent;
+  line-height: 0;
+}
+
+.menu-imagen:hover {
+  border-color: var(--tinta-3);
+}
+
+.menu-imagen.elegido {
+  padding: 2px;
+  border: 2px solid var(--tinta);
+}
+
+.enlace-chico {
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.sr-solo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
 .menu-empezar {
   margin-top: auto;
   display: flex;
@@ -536,6 +743,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
 .menu-empezar:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 var(--bermellon-oscuro);
+}
+
+.menu-duelo {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  margin-top: -14px;
 }
 
 .menu-empezar kbd {
@@ -664,6 +878,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', alPulsarTecla))
     border-top: 1px solid var(--linea);
   }
 
+  .menu-desafio,
   .menu-records {
     order: 4;
   }

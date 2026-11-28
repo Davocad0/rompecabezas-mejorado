@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/authStore.js'
 import { useGameStore } from '../stores/gameStore.js'
 import { obtenerRanking } from '../services/rankingService.js'
+import { rankingDesafio, rankingDuelos } from '../services/desafioService.js'
 import { obtenerAparienciasPublicas } from '../services/cosmeticosService.js'
 import AvatarJugador from '../components/AvatarJugador.vue'
 
@@ -13,7 +14,17 @@ const auth = useAuthStore()
 const game = useGameStore()
 
 // Las pestañas salen de las dificultades competitivas de puzzles.json.
+// Además de las dificultades: el desafío de hoy y las victorias en duelos.
 const tamano = ref(game.dificultadesCompetitivas[0]?.filas ?? 3)
+const esDesafio = computed(() => tamano.value === 'desafio')
+const esDuelos = computed(() => tamano.value === 'duelos')
+
+// Lo que se muestra grande en el podio y en la columna principal
+function valorPrincipal(jugador) {
+  if (esDesafio.value) return formatearTiempo(jugador.segundos)
+  if (esDuelos.value) return `${jugador.victorias} ${Number(jugador.victorias) === 1 ? 'victoria' : 'victorias'}`
+  return `${Number(jugador.puntos).toLocaleString('es-ES')} pts`
+}
 const jugadores = ref([])
 const apariencias = ref({})
 const cargando = ref(false)
@@ -82,7 +93,11 @@ async function cargarRanking() {
   apariencias.value = {}
 
   try {
-    const datos = await obtenerRanking(seleccionado)
+    const datos = seleccionado === 'desafio'
+      ? await rankingDesafio()
+      : seleccionado === 'duelos'
+        ? await rankingDuelos()
+        : await obtenerRanking(seleccionado)
 
     if (actual !== solicitud) return
 
@@ -177,6 +192,20 @@ watch(
             >
               {{ nivel.nombre }} {{ nivel.filas }}×{{ nivel.columnas }}
             </button>
+            <button
+              :class="{ active: esDesafio }"
+              :aria-pressed="esDesafio"
+              @click="tamano = 'desafio'"
+            >
+              Desafío de hoy
+            </button>
+            <button
+              :class="{ active: esDuelos }"
+              :aria-pressed="esDuelos"
+              @click="tamano = 'duelos'"
+            >
+              Duelos
+            </button>
           </div>
 
           <button
@@ -255,11 +284,7 @@ watch(
             </div>
 
             <div class="podium-score">
-              {{
-                Number(jugador.puntos)
-                  .toLocaleString('es-ES')
-              }}
-              pts
+              {{ valorPrincipal(jugador) }}
             </div>
 
             <span
@@ -277,10 +302,20 @@ watch(
               <tr>
                 <th>PUESTO</th>
                 <th>JUGADOR</th>
-                <th>PUNTOS</th>
-                <th>MOVIMIENTOS</th>
-                <th>TIEMPO</th>
-                <th>FECHA</th>
+                <template v-if="esDuelos">
+                  <th>VICTORIAS</th>
+                  <th>DUELOS TERMINADOS</th>
+                </template>
+                <template v-else-if="esDesafio">
+                  <th>TIEMPO</th>
+                  <th>MOVIMIENTOS</th>
+                </template>
+                <template v-else>
+                  <th>PUNTOS</th>
+                  <th>MOVIMIENTOS</th>
+                  <th>TIEMPO</th>
+                  <th>FECHA</th>
+                </template>
               </tr>
             </thead>
 
@@ -326,28 +361,40 @@ watch(
                   </div>
                 </td>
 
-                <td class="score">
-                  {{
-                    Number(jugador.puntos)
-                      .toLocaleString('es-ES')
-                  }}
-                </td>
+                <template v-if="esDuelos">
+                  <td class="score">{{ jugador.victorias }}</td>
+                  <td>{{ jugador.duelos }}</td>
+                </template>
 
-                <td>
-                  {{ jugador.movimientos }}
-                </td>
+                <template v-else-if="esDesafio">
+                  <td class="score">{{ formatearTiempo(jugador.segundos) }}</td>
+                  <td>{{ jugador.movimientos }}</td>
+                </template>
 
-                <td>
-                  {{ formatearTiempo(jugador.segundos) }}
-                </td>
+                <template v-else>
+                  <td class="score">
+                    {{
+                      Number(jugador.puntos)
+                        .toLocaleString('es-ES')
+                    }}
+                  </td>
 
-                <td>
-                  {{
-                    formatearFecha(
-                      jugador.creado_en ?? jugador.fecha
-                    )
-                  }}
-                </td>
+                  <td>
+                    {{ jugador.movimientos }}
+                  </td>
+
+                  <td>
+                    {{ formatearTiempo(jugador.segundos) }}
+                  </td>
+
+                  <td>
+                    {{
+                      formatearFecha(
+                        jugador.creado_en ?? jugador.fecha
+                      )
+                    }}
+                  </td>
+                </template>
               </tr>
             </tbody>
           </table>
@@ -363,13 +410,18 @@ watch(
         <h3>El podio todavía está libre</h3>
 
         <p>
-          Completa una partida competitiva
-          y estrena la clasificación.
+          {{
+            esDesafio
+              ? 'Nadie con cuenta terminó todavía el desafío de hoy.'
+              : esDuelos
+                ? 'Gana un duelo en línea contra alguien con cuenta y estrena esta tabla.'
+                : 'Completa una partida competitiva y estrena la clasificación.'
+          }}
         </p>
 
         <button
           class="btn btn-primary"
-          @click="router.push('/jugar')"
+          @click="router.push(esDesafio ? '/desafio' : esDuelos ? '/duelo' : '/jugar')"
         >
           COMENZAR A JUGAR →
         </button>

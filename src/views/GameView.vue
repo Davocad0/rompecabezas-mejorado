@@ -20,6 +20,17 @@ import {
 import { obtenerImagenParaJugar } from '../services/imagenesService.js'
 import { mezclar } from '../utils/puzzle.js'
 import SaldoMonedas from '../components/SaldoMonedas.vue'
+import { laminaPorId } from '../utils/laminas.js'
+import { urlDeFoto } from '../utils/foto.js'
+import { azarConSemilla } from '../utils/duelo.js'
+import { textoParaCompartir } from '../utils/desafio.js'
+import {
+  servidorDisponible,
+  tableroDelDia,
+  iniciarDesafio,
+  finalizarDesafio,
+  rankingDesafio
+} from '../services/desafioService.js'
 
 const router = useRouter()
 const store = useGameStore()
@@ -32,8 +43,68 @@ const totalFichas = computed(() => store.tamano * store.tamano - 1)
 // La ronda pasa por Supabase solo si la dificultad cuenta para el
 // ranking y hay una cuenta; el invitado siempre mezcla en el navegador.
 const usaServidor = computed(() =>
-  store.esDificultadCompetitiva && auth.autenticado
+  store.esDificultadCompetitiva && auth.autenticado && store.modo !== 'desafio'
 )
+
+const esDesafio = computed(() => store.modo === 'desafio')
+const nombreModo = computed(() =>
+  esDesafio.value ? 'Desafío del día' : store.esCompetitivo ? 'Competitivo' : 'Casual'
+)
+
+// ── Compartir el resultado del desafío (como Wordle: sin revelar la mezcla) ──
+
+const avisoCompartir = ref('')
+const textoManual = ref('')
+
+// Copia sin la API del portapapeles (que pide permiso y foco en la ventana)
+function copiarConTextarea(texto) {
+  const area = document.createElement('textarea')
+  area.value = texto
+  area.setAttribute('readonly', '')
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  const copiado = document.execCommand('copy')
+  area.remove()
+  return copiado
+}
+
+async function compartirResultado() {
+  const resultado = store.desafioDeHoy.resultado
+  if (!resultado) return
+
+  const texto = textoParaCompartir({
+    clave: store.desafioDeHoy.clave,
+    tamano: store.tamano,
+    movimientos: resultado.movimientos,
+    segundos: resultado.segundos,
+    racha: store.desafioDeHoy.racha,
+    url: window.location.origin
+  })
+
+  textoManual.value = ''
+
+  try {
+    if (navigator.share) {
+      await navigator.share({ text: texto })
+      avisoCompartir.value = ''
+      return
+    }
+
+    await navigator.clipboard.writeText(texto)
+    avisoCompartir.value = 'Copiado. Pégalo en tu chat.'
+  } catch (error) {
+    if (error?.name === 'AbortError') return
+
+    if (copiarConTextarea(texto)) {
+      avisoCompartir.value = 'Copiado. Pégalo en tu chat.'
+    } else {
+      avisoCompartir.value = 'Cópialo desde aquí:'
+      textoManual.value = texto
+    }
+  }
+}
 const JUGADOR_ID = 'p1'
 
 const puntosGanados = ref(0)
@@ -52,6 +123,12 @@ let numeroRonda = 0
 let rondaId = null
 let historialMovimientos = []
 let desmontado = false
+let urlFoto = null
+let desafioRondaId = null    // intento de hoy en Supabase (solo con cuenta)
+
+// Lo que dijo el servidor del desafío de hoy y los mejores del día
+const desafioServidor = ref(null)  // { yaJugado, resultado }
+const mejoresDeHoy = ref([])
 
 // ── Oyentes de eventos que manda Phaser ──────────────────────────
 
@@ -117,6 +194,8 @@ function rompecabezasResuelto(datos) {
 
   if (store.esCompetitivo) {
     guardarResultado()
+  } else if (esDesafio.value) {
+    guardarDesafio()
   }
 }
 
@@ -130,6 +209,8 @@ const OYENTES = [
 // ── Guardar la victoria en Supabase ──────────────────────────────
 
 async function guardarResultado() {
+  if (esDesafio.value) return guardarDesafio()
+
   if (
     store.estado !== 'ganado' ||
     !rondaId ||
@@ -258,7 +339,9 @@ async function prepararTablero({ inicial = false } = {}) {
       tablero = ronda.tablero
     } else {
       rondaId = null
-      tablero = mezclar(store.tamano, store.movimientosMezcla)
+      tablero = esDesafio.value
+        ? await tableroDelDesafio()
+        : mezclar(store.tamano, store.movimientosMezcla)
     }
 
     gameEvents.emit(GAME_EVENTS.PUZZLE_START, {
@@ -284,15 +367,86 @@ async function prepararTablero({ inicial = false } = {}) {
   }
 }
 
+// ── Desafío del día ──────────────────────────────────────────────
+
+// El tablero de hoy sale de Supabase, así todos juegan el mismo. Con
+// cuenta, además empieza el intento que cuenta para «Los mejores de hoy».
+// Sin servidor (o si falla) sale de la fecha, como antes: también es igual
+// para todos los que juegan sin conexión, pero no entra en el ranking.
+async function tableroDelDesafio() {
+  desafioRondaId = null
+  desafioServidor.value = null
+
+  if (servidorDisponible) {
+    try {
+      const datos = auth.autenticado ? await iniciarDesafio() : await tableroDelDia()
+
+      if (datos.tamano === store.tamano) {
+        if (auth.autenticado) {
+          desafioRondaId = datos.ya_jugado ? null : datos.ronda_id
+          desafioServidor.value = {
+            yaJugado: datos.ya_jugado === true,
+            resultado: datos.ya_jugado
+              ? { movimientos: datos.movimientos, segundos: datos.segundos }
+              : null
+          }
+        }
+
+        return datos.tablero
+      }
+    } catch {
+      // Sin conexión: se juega con la semilla de la fecha
+    }
+  }
+
+  return mezclar(store.tamano, store.movimientosMezcla, azarConSemilla(store.desafioDeHoy.semilla))
+}
+
+async function cargarMejoresDeHoy() {
+  if (!servidorDisponible) return
+
+  try {
+    mejoresDeHoy.value = await rankingDesafio()
+  } catch {
+    mejoresDeHoy.value = []
+  }
+}
+
+async function guardarDesafio() {
+  cargarMejoresDeHoy()
+
+  if (!desafioRondaId || guardando.value || guardado.value) return
+
+  const idActual = desafioRondaId
+  guardando.value = true
+  errorGuardado.value = ''
+
+  try {
+    const resultado = await finalizarDesafio(idActual, [...historialMovimientos])
+
+    if (desmontado || desafioRondaId !== idActual) return
+
+    desafioServidor.value = { yaJugado: resultado.nuevo !== true, resultado }
+    monedasGanadas.value = resultado.monedas_ganadas ?? 0
+    guardado.value = true
+    versionMonedas.value++
+    cargarMejoresDeHoy()
+  } catch (error) {
+    if (!desmontado) errorGuardado.value = error.message || 'No se pudo guardar el desafío.'
+  } finally {
+    if (!desmontado) guardando.value = false
+  }
+}
+
 // ── Crear y destruir el juego de Phaser ──────────────────────────
 
-function crearJuego(imagenUrl = null) {
+function crearJuego({ imagenUrl = null, lamina = null } = {}) {
   if (desmontado || !contenedor.value) return
 
   const instancia = new Phaser.Game({
     type: Phaser.AUTO,
     parent: contenedor.value,
-    backgroundColor: '#090e1e',
+    backgroundColor: '#f2eadb',
     scale: {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -309,6 +463,7 @@ function crearJuego(imagenUrl = null) {
           tamano: store.tamano,
           jugadorId: JUGADOR_ID,
           imagenUrl,
+          lamina,
           mostrarNumeros: store.mostrarNumeros,
           sonido: store.sonido
         })
@@ -329,6 +484,26 @@ function crearJuego(imagenUrl = null) {
   }
 }
 
+// Qué imagen lleva el tablero: tu foto, una lámina del JSON o la que
+// elegiste en la tienda de Supabase (si hay cuenta). Si no, números.
+async function elegirImagenDelTablero() {
+  const elegida = store.imagenElegida
+
+  if (elegida === 'foto' && store.foto) {
+    urlFoto = urlDeFoto(store.foto)
+    return { imagenUrl: urlFoto }
+  }
+
+  const lamina = laminaPorId(elegida)
+  if (lamina) return { lamina }
+
+  if (elegida === 'tienda' && auth.autenticado) {
+    return { imagenUrl: await obtenerImagenParaJugar().catch(() => null) }
+  }
+
+  return {}
+}
+
 async function prepararJuego() {
   if (cargandoInicio.value || juego) return
 
@@ -336,11 +511,7 @@ async function prepararJuego() {
   errorInicio.value = ''
 
   try {
-    const imagenUrl = auth.autenticado
-      ? await obtenerImagenParaJugar().catch(() => null)
-      : null
-
-    crearJuego(imagenUrl)
+    crearJuego(await elegirImagenDelTablero())
   } catch (error) {
     if (!desmontado) {
       errorInicio.value =
@@ -412,6 +583,8 @@ onBeforeUnmount(() => {
 
   juego?.destroy(true)
   juego = null
+
+  if (urlFoto) URL.revokeObjectURL(urlFoto)
 })
 </script>
 
@@ -425,7 +598,7 @@ onBeforeUnmount(() => {
 
       <h1 class="partida-titulo">
         {{ store.tamano }}×{{ store.tamano }} · {{ store.dificultadActual?.nombre ?? '' }}
-        <span>· {{ store.esCompetitivo ? 'Competitivo' : 'Casual' }}</span>
+        <span>· {{ nombreModo }}</span>
       </h1>
 
       <div class="partida-ajustes">
@@ -590,6 +763,10 @@ onBeforeUnmount(() => {
           <p v-if="store.esCompetitivo" class="partida-estado bien">
             Resultado guardado en el ranking.
           </p>
+          <p v-if="esDesafio && desafioServidor?.resultado?.puesto" class="partida-estado bien">
+            Quedaste en el puesto {{ desafioServidor.resultado.puesto }} de hoy
+            ({{ formatearTiempo(desafioServidor.resultado.segundos) }} medidos por el servidor).
+          </p>
         </template>
 
         <div v-else-if="errorGuardado" class="partida-error" role="alert">
@@ -603,7 +780,55 @@ onBeforeUnmount(() => {
           Con una cuenta, cada victoria da monedas y puede entrar al ranking.
         </p>
 
-        <div class="partida-acciones">
+        <div v-if="esDesafio" class="partida-desafio">
+          <p class="partida-estado">
+            {{
+              desafioServidor?.yaJugado
+                ? `Ya habías jugado hoy con tu cuenta: cuenta tu primer resultado (${formatearTiempo(desafioServidor.resultado?.segundos)}, ${desafioServidor.resultado?.movimientos} mov).`
+                : store.resultado?.desafio?.nuevo
+                  ? 'Este es tu resultado de hoy. Mañana hay un tablero nuevo.'
+                  : 'Ya habías jugado hoy: cuenta tu primer resultado.'
+            }}
+          </p>
+          <p v-if="store.desafioDeHoy.racha > 0" class="partida-record">
+            Racha: {{ store.desafioDeHoy.racha }} {{ store.desafioDeHoy.racha === 1 ? 'día' : 'días seguidos' }}
+          </p>
+          <button type="button" class="btn btn-primary btn-block" @click="compartirResultado">
+            Compartir resultado
+          </button>
+          <p v-if="avisoCompartir" class="partida-estado bien" role="status">{{ avisoCompartir }}</p>
+          <textarea
+            v-if="textoManual"
+            class="partida-texto"
+            readonly
+            rows="4"
+            aria-label="Resultado para copiar"
+            :value="textoManual"
+            @focus="$event.target.select()"
+          ></textarea>
+
+          <div v-if="servidorDisponible" class="partida-mejores">
+            <span class="etiqueta">Los mejores de hoy</span>
+            <ol v-if="mejoresDeHoy.length">
+              <li
+                v-for="jugador in mejoresDeHoy.slice(0, 5)"
+                :key="jugador.user_id"
+                :class="{ yo: jugador.user_id === auth.usuario?.id }"
+              >
+                <span>{{ jugador.puesto }}.</span>
+                <strong>{{ jugador.nombre_jugador }}</strong>
+                <span>{{ formatearTiempo(jugador.segundos) }} · {{ jugador.movimientos }} mov</span>
+              </li>
+            </ol>
+            <p v-else class="partida-estado">
+              Todavía nadie con cuenta terminó el de hoy.
+            </p>
+          </div>
+
+          <RouterLink to="/" class="enlace">Volver al menú</RouterLink>
+        </div>
+
+        <div v-else class="partida-acciones">
           <button
             v-if="!store.esCompetitivo"
             type="button"
@@ -664,6 +889,7 @@ onBeforeUnmount(() => {
           </button>
 
           <button
+            v-if="!esDesafio"
             type="button"
             class="btn btn-outline btn-block partida-mezcla"
             :disabled="cargandoMezcla || guardando || cargandoInicio || store.estado === 'menu'"
@@ -975,6 +1201,61 @@ onBeforeUnmount(() => {
 
 .partida-estado.bien {
   color: var(--salvia);
+}
+
+.partida-texto {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  background: var(--papel-claro);
+  color: var(--tinta);
+  font: 14px/1.5 var(--fuente-texto);
+  resize: none;
+}
+
+.partida-desafio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.partida-mejores {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--linea);
+}
+
+.partida-mejores ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.partida-mejores li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 8px;
+  color: var(--tinta-2);
+}
+
+.partida-mejores li strong {
+  overflow: hidden;
+  color: var(--tinta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.partida-mejores li.yo strong {
+  color: var(--bermellon);
 }
 
 .partida-acciones {

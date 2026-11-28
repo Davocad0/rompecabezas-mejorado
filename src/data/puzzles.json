@@ -48,11 +48,49 @@
       }
     }
   ],
+  "duelo": {
+    "cuentaRegresivaSeg": 3,
+    "tamanoInicial": 3,
+    "largoCodigo": 4,
+    "letrasCodigo": "ABCDEFGHJKLMNPQRSTUVWXYZ",
+    "toleranciaMs": 1500,
+    "batalla": {
+      "avisoMs": 1800,
+      "nieblaMs": 3000
+    }
+  },
+  "desafioDiario": {
+    "tamanosPorDia": [3, 4, 3, 4, 3, 4, 5]
+  },
   "imagenesDisponibles": [
     {
       "id": "numeros",
       "nombre": "Fichas numeradas",
       "tipo": "numerico"
+    },
+    {
+      "id": "atardecer",
+      "nombre": "Atardecer en el lago",
+      "tipo": "lamina",
+      "estilo": "paisaje",
+      "semilla": 7,
+      "colores": ["#2b3a67", "#e98a5a", "#f6d28b", "#8a5a6e", "#4b3a5c", "#2a2440", "#3c5a80"]
+    },
+    {
+      "id": "vitral",
+      "nombre": "Vitral",
+      "tipo": "lamina",
+      "estilo": "mosaico",
+      "semilla": 21,
+      "colores": ["#c2412d", "#d9b183", "#3c6b45", "#2b5d8a", "#e6b84a", "#7a3b6e"]
+    },
+    {
+      "id": "ondas",
+      "nombre": "Ondas",
+      "tipo": "lamina",
+      "estilo": "ondas",
+      "semilla": 3,
+      "colores": ["#1f3b4d", "#2f6f73", "#e3c58a", "#c2412d", "#f2eadb"]
     }
   ]
 }

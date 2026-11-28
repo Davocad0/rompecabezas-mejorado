@@ -125,6 +125,17 @@ async function cerrarSesion() {
             Jugar
           </RouterLink>
 
+          <RouterLink to="/desafio">
+            Desafío
+          </RouterLink>
+
+          <RouterLink
+            to="/duelo"
+            active-class="nav-current"
+          >
+            Duelo
+          </RouterLink>
+
           <template v-if="auth.autenticado">
             <RouterLink
               to="/ranking"

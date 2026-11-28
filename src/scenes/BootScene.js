@@ -10,6 +10,7 @@ import {
   crearTexturasMadera,
   prepararPiezas
 } from './piezas.js'
+import { dibujarLamina } from '../utils/laminas.js'
 
 // Espera a que el navegador tenga las fuentes (como mucho 2,5 s),
 // porque Phaser dibuja el texto una sola vez y no se entera después.
@@ -73,8 +74,17 @@ export default class BootScene extends Phaser.Scene {
   create() {
     const config = this.registry.get('config') ?? {}
 
+    // Lámina: imagen que se dibuja a partir de los datos del JSON
+    if (config.lamina && !this.textures.exists(CLAVE_IMAGEN)) {
+      const lado = 720
+      const lienzo = this.textures.createCanvas(CLAVE_IMAGEN, lado, lado)
+
+      dibujarLamina(lienzo.getContext(), lado, config.lamina)
+      lienzo.refresh()
+    }
+
     // Si la imagen no cargó (sin conexión, CORS), se juega con números.
-    const conImagen = Boolean(config.imagenUrl) &&
+    const conImagen = Boolean(config.imagenUrl || config.lamina) &&
       prepararPiezas(this.textures, config.tamano)
 
     this.registry.set('conImagen', conImagen)

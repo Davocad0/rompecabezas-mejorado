@@ -3,12 +3,23 @@ import { ref, computed } from 'vue'
 import puzzles from '../data/puzzles.json'
 import { movimientosMezclaDe } from '../utils/dificultades.js'
 import {
+  claveDelDia,
+  semillaDelDia,
+  tamanoDelDia,
+  registrarDesafio,
+  calcularRacha,
+  leerHistorial,
+  guardarHistorial
+} from '../utils/desafio.js'
+import {
   actualizarRecords,
   leerRecords,
   guardarRecords
 } from '../utils/records.js'
 
 const CLAVE_AJUSTES = 'slide-puzzle:ajustes'
+const CLAVE_FOTO = 'slide-puzzle:foto'
+// (el historial del desafío del día usa su propia clave, en utils/desafio.js)
 
 export const useGameStore = defineStore('game', () => {
   const dificultadesValidas = computed(() => {
@@ -64,6 +75,42 @@ export const useGameStore = defineStore('game', () => {
   const ajustesGuardados = leerAjustes()
   const mostrarNumeros = ref(ajustesGuardados.mostrarNumeros !== false)
   const sonido = ref(ajustesGuardados.sonido !== false)
+
+  // Imagen del tablero: 'numeros', 'tienda' (la elegida en Supabase),
+  // 'foto' (tu propia foto) o el id de una lámina de puzzles.json
+  const imagenElegida = ref(
+    typeof ajustesGuardados.imagenElegida === 'string' ? ajustesGuardados.imagenElegida : 'tienda'
+  )
+  const foto = ref(leerFoto())
+
+  function leerFoto() {
+    try {
+      const guardada = almacen?.getItem(CLAVE_FOTO) ?? null
+      return guardada?.startsWith('data:image/') ? guardada : null
+    } catch {
+      return null
+    }
+  }
+
+  function elegirImagen(id) {
+    imagenElegida.value = id
+    guardarAjustes()
+  }
+
+  // Devuelve false si el navegador no tuvo espacio para guardarla:
+  // igual se usa en esta sesión.
+  function guardarFoto(dataUrl) {
+    foto.value = dataUrl
+    imagenElegida.value = 'foto'
+    guardarAjustes()
+
+    try {
+      almacen?.setItem(CLAVE_FOTO, dataUrl)
+      return true
+    } catch {
+      return false
+    }
+  }
   const records = ref(leerRecords(almacen))
 
   function leerAjustes() {
@@ -78,7 +125,8 @@ export const useGameStore = defineStore('game', () => {
     try {
       almacen?.setItem(CLAVE_AJUSTES, JSON.stringify({
         mostrarNumeros: mostrarNumeros.value,
-        sonido: sonido.value
+        sonido: sonido.value,
+        imagenElegida: imagenElegida.value
       }))
     } catch {
       // Sin almacenamiento: el ajuste dura solo esta sesión.
@@ -133,8 +181,10 @@ export const useGameStore = defineStore('game', () => {
   })
 
   
+  // En el desafío del día se puede volver a la mezcla del día, pero no
+  // pedir otra mezcla (sería otro tablero, distinto al de los demás).
   const puedeReiniciar = computed(() => {
-    return modo.value === 'casual'
+    return modo.value === 'casual' || modo.value === 'desafio'
   })
 
   const puedeMezclar = computed(() => {
@@ -156,6 +206,50 @@ export const useGameStore = defineStore('game', () => {
   }
 
   
+  // ── Desafío del día: el mismo tablero para todos, un resultado por día ──
+
+  const historialDesafios = ref(leerHistorial(almacen))
+  const claveHoy = ref(claveDelDia())
+
+  const desafioDeHoy = computed(() => {
+    const clave = claveHoy.value
+
+    return {
+      clave,
+      tamano: tamanoDelDia(clave),
+      semilla: semillaDelDia(clave),
+      resultado: historialDesafios.value[clave] ?? null,
+      racha: calcularRacha(historialDesafios.value, clave)
+    }
+  })
+
+  function prepararDesafio() {
+    if (estado.value !== 'menu') return false
+
+    claveHoy.value = claveDelDia()
+
+    const nivel = dificultadesValidas.value.find((n) => n.filas === desafioDeHoy.value.tamano)
+    if (!nivel) return false
+
+    dificultad.value = nivel.id
+    tamano.value = nivel.filas
+    modo.value = 'desafio'
+    return true
+  }
+
+  function registrarResultadoDesafio() {
+    const { historial, nuevo } = registrarDesafio(
+      historialDesafios.value,
+      claveHoy.value,
+      { movimientos: movimientos.value, segundos: segundos.value }
+    )
+
+    historialDesafios.value = historial
+    if (nuevo) guardarHistorial(almacen, historial)
+
+    return { nuevo, racha: calcularRacha(historial, claveHoy.value) }
+  }
+
   function seleccionarDificultad(id) {
     const nivel = dificultadesValidas.value.find(
       (item) => item.id === id
@@ -232,7 +326,9 @@ export const useGameStore = defineStore('game', () => {
       movimientos: movimientos.value,
       tiempo: tiempoFormateado.value,
       nuevoRecordMovimientos: actualizacion.nuevoMovimientos,
-      nuevoRecordTiempo: actualizacion.nuevoTiempo
+      nuevoRecordTiempo: actualizacion.nuevoTiempo,
+      segundos: segundos.value,
+      desafio: modo.value === 'desafio' ? registrarResultadoDesafio() : null
     }
   }
 
@@ -289,6 +385,13 @@ export const useGameStore = defineStore('game', () => {
     records,
     recordActual,
     cambiarMostrarNumeros,
-    cambiarSonido
+    cambiarSonido,
+    imagenElegida,
+    foto,
+    elegirImagen,
+    guardarFoto,
+
+    desafioDeHoy,
+    prepararDesafio
   }
 })

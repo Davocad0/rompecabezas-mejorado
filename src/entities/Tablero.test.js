@@ -63,6 +63,13 @@ describe('Entidad Tablero', () => {
     expect(new Tablero(3).contarEnSuLugar()).toBe(8)
   })
 
+  it('Sabe qué filas están completas en su lugar', () => {
+    expect(new Tablero(3, [1, 2, 3, 4, 0, 6, 7, 5, 8]).filasCompletas()).toEqual([0])
+    expect(new Tablero(3, [1, 2, 3, 4, 5, 6, 7, 0, 8]).filasCompletas()).toEqual([0, 1])
+    expect(new Tablero(3).filasCompletas()).toEqual([0, 1, 2])
+    expect(new Tablero(3, [2, 1, 3, 4, 5, 6, 7, 8, 0]).filasCompletas()).toEqual([1, 2])
+  })
+
   it('Ubica fila y columna de un índice', () => {
     const tablero = new Tablero(4)
 

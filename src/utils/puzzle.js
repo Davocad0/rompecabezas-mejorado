@@ -52,7 +52,9 @@ export function mover(tablero, indice, tamano) {
   return nuevoTablero;
 }
 
-export function mezclar(tamano, movimientos = 30) {
+// «azar» es opcional: por defecto Math.random. En el duelo se pasa un
+// generador con semilla para que los dos jugadores reciban la misma mezcla.
+export function mezclar(tamano, movimientos = 30, azar = Math.random) {
   let tablero;
 
   do {
@@ -73,7 +75,7 @@ export function mezclar(tamano, movimientos = 30) {
       }
 
       const indiceAleatorio = Math.floor(
-        Math.random() * opciones.length
+        azar() * opciones.length
       );
 
       const posicionElegida = opciones[indiceAleatorio];

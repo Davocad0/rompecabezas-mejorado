@@ -3,6 +3,9 @@
 const SONIDOS = {
   mover: { volumen: 0.18, notas: [[520, 330, 0.07, 'triangle']] },
   invalido: { volumen: 0.10, notas: [[150, 110, 0.09, 'square']] },
+  fila: { volumen: 0.14, notas: [[660, 660, 0.07, 'triangle'], [880, 880, 0.12, 'triangle']] },
+  ataque: { volumen: 0.12, notas: [[220, 160, 0.16, 'sawtooth'], [200, 140, 0.2, 'sawtooth']] },
+  bloqueo: { volumen: 0.14, notas: [[520, 780, 0.1, 'square'], [780, 1040, 0.12, 'triangle']] },
   inicio: { volumen: 0.14, notas: [[440, 440, 0.08, 'triangle'], [660, 660, 0.12, 'triangle']] },
   ganar: {
     volumen: 0.16,

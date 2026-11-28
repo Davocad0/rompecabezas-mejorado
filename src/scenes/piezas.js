@@ -16,7 +16,8 @@ export const COLORES = {
   ocre: 0xb07a1f,
   arce: 0xd9b183,
   canto: 0x6e421e,
-  pozo: 0x2b190e
+  pozo: 0x2b190e,
+  salvia: 0x3c6b45
 }
 export const FUENTE_TIPO = '"Alfa Slab One", Rockwell, Georgia, serif'
 export const FUENTE_TEXTO = '"Schibsted Grotesk", "Segoe UI", Arial, sans-serif'

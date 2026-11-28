@@ -81,6 +81,30 @@ export default class Tablero {
     return valor !== 0 && valor === indice + 1
   }
 
+  // Filas que ya están completas en su lugar (la última fila incluye
+  // el vacío al final, así que solo se completa al resolver).
+  filasCompletas() {
+    const completas = []
+
+    for (let fila = 0; fila < this.tamano; fila++) {
+      let completa = true
+
+      for (let columna = 0; columna < this.tamano; columna++) {
+        const indice = fila * this.tamano + columna
+        const ultima = indice === this.celdas.length - 1
+
+        if (ultima ? this.celdas[indice] !== 0 : !this.estaEnSuLugar(indice)) {
+          completa = false
+          break
+        }
+      }
+
+      if (completa) completas.push(fila)
+    }
+
+    return completas
+  }
+
   contarEnSuLugar() {
     return this.celdas.filter((_, indice) => this.estaEnSuLugar(indice)).length
   }
